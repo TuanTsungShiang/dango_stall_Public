@@ -60,10 +60,18 @@
 .rod{position:absolute;left:calc(var(--d)*-.045);width:calc(var(--d)*.09);border-radius:99px 99px 0 0;background:linear-gradient(90deg,var(--bamboo-dark),var(--bamboo) 40%,#f1dcab 58%,var(--bamboo-dark))}
 .sl{position:absolute;left:calc(var(--d)*-.5);width:var(--d);height:var(--d)}
 .sl .skin{width:100%;height:100%;transform-origin:50% 100%}
-.sl.ghost .skin{opacity:.2}
-.sl.next .skin{opacity:.5;animation:pulse .9s ease-in-out infinite}
-.sl.next::after{content:"";position:absolute;inset:-5%;border-radius:50%;border:1.5px dashed rgba(255,244,223,.8)}
-@keyframes pulse{50%{transform:scale(1.07)}}
+.sl.ghost .skin,.sl.next .skin{opacity:0}
+.sl.ghost::after{content:"";position:absolute;inset:26% 7% 2%;border-radius:50%;background:rgba(255,244,223,.1)}
+/* 客人要的順序：放在圓圈正上方，現在要接的那顆永遠對準圓圈 */
+.want{position:absolute;left:50%;top:0;width:calc(var(--d)*5.2);height:calc(var(--d)*1.42);margin-left:calc(var(--d)*-2.6);border-radius:calc(var(--d)*.42);background:var(--paper);overflow:hidden}
+.tail{position:absolute;left:50%;top:calc(var(--d)*1.36);width:calc(var(--d)*.36);height:calc(var(--d)*.24);margin-left:calc(var(--d)*-.18);background:var(--paper);clip-path:polygon(0 0,100% 0,50% 100%)}
+.spot{position:absolute;left:50%;top:calc(var(--d)*.1);width:calc(var(--d)*1.22);height:calc(var(--d)*1.22);margin-left:calc(var(--d)*-.61);border-radius:calc(var(--d)*.36);background:var(--lamp)}
+.track{position:absolute;left:50%;top:calc(var(--d)*.2);height:var(--d);display:flex;transition:transform .2s cubic-bezier(.3,1.2,.5,1)}
+.w{flex:none;width:var(--d);height:var(--d);margin-right:calc(var(--d)*-.04);transform:scale(.74);transform-origin:50% 62%;transition:transform .2s,opacity .2s}
+.w.now{transform:scale(1.02)}
+.w.got{opacity:.28}
+.w.far{opacity:0}
+.sl.next::after{content:"";position:absolute;inset:26% 7% 2%;border-radius:50%;border:2px dashed rgba(255,244,223,.55)}
 .plate{position:absolute;left:50%;width:calc(var(--d)*3.4);height:calc(var(--d)*.24);margin-left:calc(var(--d)*-1.7);border-radius:99px;background:linear-gradient(var(--bamboo),var(--bamboo-dark));box-shadow:0 5px 0 rgba(0,0,0,.28)}
 .fx{position:absolute;inset:0;pointer-events:none}
 .float{position:absolute;white-space:nowrap;font-size:calc(var(--d)*.36);line-height:1;color:var(--paper);text-shadow:0 2px 0 rgba(0,0,0,.45);transform:translate(-50%,-50%)}
@@ -72,6 +80,8 @@
 .foot{margin:0;font-size:11px;opacity:.8;text-align:center}
 </style>
 <section class="field" id="field" role="button" tabindex="0" aria-label="點一下，竹籤往上接糰子">
+  <div class="want" id="want" aria-hidden="true"><div class="spot"></div><div class="track" id="track"></div></div>
+  <div class="tail" id="tail" aria-hidden="true"></div>
   <div class="line" id="line"></div>
   <div class="zone" id="zone"></div>
   <div id="lane"></div>
@@ -220,8 +230,8 @@ function newRun() {
 /* ---------- 版面 ---------- */
 function measure() {
   const W = field.clientWidth, H = field.clientHeight;
-  const d = Math.max(30, Math.floor(Math.min(W / 6.2, H / 7.6, 66)));
-  const laneY = Math.max(d * .72, H * .13), plateY = H - d * .45;
+  const d = Math.max(30, Math.floor(Math.min(W / 6.2, H / 8.4, 66)));
+  const laneY = d * 2.32, plateY = H - d * .45;
   G = { W, H, d, cx: W / 2, laneY, plateY, tipY: laneY + d * 1.15, reach: d * .95, hw: W / 2 / d + .6,
     slotY: (j) => plateY - d * .08 - d * .74 * j - d };            // 第 j 格的上緣
   root.style.setProperty('--d', d + 'px');
@@ -235,6 +245,13 @@ function measure() {
 function renderSkewer() {
   slotsEl.innerHTML = S.order.map((f, j) => `<div class="sl ${j < S.got ? 'solid' : j === S.got ? 'next' : 'ghost'}" data-f="${f}" style="top:${G.slotY(j).toFixed(1)}px"><div class="skin">${SKIN[f]}</div></div>`).join('');
   field.setAttribute('aria-label', '點一下，竹籤往上接糰子。客人要的順序由下到上：' + S.order.map((f) => FL[f].name).join('、') + `。已接 ${S.got} 顆`);
+  renderWant(true);
+}
+function renderWant(fresh) {
+  const t = $('track');
+  if (fresh) t.innerHTML = S.order.map((f) => `<div class="w skin">${SKIN[f]}</div>`).join('');
+  [...t.children].forEach((el, j) => { el.className = 'w skin' + (Math.abs(j - S.got) > 2 ? ' far' : j < S.got ? ' got' : j === S.got ? ' now' : ''); });
+  t.style.transform = `translateX(${(-(S.got * .96 + .5) * G.d).toFixed(1)}px)`;
 }
 function renderLane() {
   const live = new Set();
@@ -255,7 +272,7 @@ function hud() {
   for (let i = 0; i < 3; i++) h += `<div class="skin${i < S.lives ? '' : ' lost'}">${SKIN[2]}</div>`;
   $('lives').innerHTML = h;
   $('lives').setAttribute('aria-label', `剩 ${Math.max(0, S.lives)} 次機會`);
-  $('coach').textContent = S.started ? '' : '糰子滑進圓圈時點一下，照竹籤上淡淡的順序，由下往上接。拿錯，或客人等到睡著，左邊的白玉會少一顆。';
+  $('coach').textContent = S.started ? '' : '上面是客人要的順序。亮起來的那顆滑進圓圈時，點一下接住。拿錯，或客人等到睡著，白玉會少一顆。';
   meter();
 }
 function meter() {
@@ -351,6 +368,7 @@ function doPoke() {
     const sl = slotsEl.children[e.slot], nx = slotsEl.children[e.slot + 1];
     if (sl) { sl.className = 'sl solid'; const sk = sl.firstChild; const a = anim(sk, [{ transform: `translate(${e.x * G.d}px,${y}px)` }, { transform: 'translate(0,0)' }], { duration: 160, easing: 'cubic-bezier(.5,0,.9,.6)' }); if (a) a.onfinish = () => anim(sk, [{ transform: 'scale(1.13,.85)' }, { transform: 'scale(.96,1.05)' }, { transform: 'scale(1)' }], { duration: 180, easing: 'ease-out' }); }
     if (nx) nx.className = 'sl next';
+    renderWant(false);
     sfx.got(e.slot, e.perfect);
   }
   floatText('+' + e.gain, G.cx + G.d * 1.25, G.laneY + G.d * .9, true);
