@@ -1,0 +1,18 @@
+/* 糰子攤的共用外觀：夜色、燈籠光、糯米白、木頭、紅豆。 */
+:root{
+  --ai:#4a5182; --ai-deep:#3d4475; --paper:#fff4df; --bamboo:#e6bd86; --bamboo-dark:#b98a58; --seal:#9a5560; --ink:#4a3b47; --lamp:#ffdf9c;
+  --display:"Bagel Fat One","Huninn","PingFang TC","Microsoft JhengHei",sans-serif;
+  --body:"Huninn","PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{color:var(--paper);font:15px/1.5 var(--body);
+  background:radial-gradient(90% 46% at 50% 0,rgba(255,223,156,.2),transparent 100%),var(--ai)}
+button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:focus-visible,a:focus-visible{outline:3px solid var(--lamp);outline-offset:3px}
+.skin svg{display:block;width:100%;height:100%;overflow:visible}
+.eyes{transform-box:fill-box;transform-origin:center}
+.home{flex:none;width:44px;height:44px;border-radius:50%;background:rgba(255,244,223,.12);display:grid;place-items:center;color:var(--lamp);text-decoration:none}
+.home svg{width:24px;height:24px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

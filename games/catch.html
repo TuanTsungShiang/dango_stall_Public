@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>接糰子</title>
+<meta name="description" content="客人來了，照順序接給他。糰子攤的一鍵小遊戲。">
+<meta name="theme-color" content="#4a5182">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/theme.css?v=d9f48b75">
+<link rel="stylesheet" href="../shared/game.css?v=d9f48b75">
+</head>
+<body>
+<main class="app">
+
+<style>
+.hud{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.sc{margin:0;display:flex;align-items:baseline;gap:6px;font-size:18px;font-weight:400;letter-spacing:.1em}
+.sc b{display:inline-block;font:400 54px/.86 var(--display);letter-spacing:0;font-variant-numeric:tabular-nums}
+.hud-right{display:flex;align-items:center;gap:12px}
+.best{font-size:15px;font-variant-numeric:tabular-nums;opacity:.85}
+.round{width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,244,223,.07);display:grid;place-items:center;cursor:pointer}
+.round svg{width:20px;height:20px}
+.meter{display:flex;align-items:center;gap:10px;padding-top:4px}
+.lives{display:flex;gap:4px}
+.lives .skin{width:24px;height:24px;transition:opacity .2s}
+.lives .lost{opacity:.16}
+.lab{font-size:12px;opacity:.7;letter-spacing:.1em}
+.patience{flex:1;height:12px;padding:2px;border-radius:99px;border:1.5px solid rgba(255,244,223,.16)}
+.patience i{display:block;height:100%;border-radius:99px;background:var(--paper);transform-origin:0 50%}
+.patience i.low{background:#b9b5e6}
+.coach{margin:0;min-height:3em;font-size:14px;opacity:.82;text-wrap:balance}
+</style>
+<header class="hud">
+  <h1 class="sc"><b id="score">0</b>分</h1>
+  <div class="hud-right">
+    <span class="best" id="best">最高 0</span>
+    <a class="home" href="../" aria-label="回到糰子攤"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10l2-6h12l2 6"/><path d="M4 10a2.7 2.7 0 0 0 5.3 0a2.7 2.7 0 0 0 5.4 0a2.7 2.7 0 0 0 5.3 0"/><path d="M5.5 13v7h13v-7"/></svg></a>
+    <button class="round" id="muteBtn" type="button" aria-label="音效" aria-pressed="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10z"/><path id="muteMark" d="M16.5 9a4 4 0 0 1 0 6"/></svg>
+    </button>
+  </div>
+</header>
+<div class="meter">
+  <div class="lives" id="lives" role="img" aria-label="剩 3 次機會"></div>
+  <span class="lab">客人醒著</span>
+  <div class="patience" role="progressbar" aria-label="客人還有多清醒" aria-valuemin="0" aria-valuemax="100" id="pwrap"><i id="pbar"></i></div>
+</div>
+<p class="coach" id="coach" aria-live="polite"></p>
+
+<style>
+.field{position:relative;flex:1;min-height:0;overflow:hidden;border-radius:18px;touch-action:none;cursor:pointer}
+.line{position:absolute;left:0;right:0;height:0;border-top:1.5px dashed rgba(255,244,223,.3)}
+.zone{position:absolute;left:50%;width:calc(var(--d)*1.14);height:calc(var(--d)*1.14);margin:calc(var(--d)*-.57) 0 0 calc(var(--d)*-.57);border-radius:50%;border:1.5px dashed rgba(255,244,223,.6);background:rgba(255,244,223,.06)}
+.dg{position:absolute;left:0;top:0;width:var(--d);height:var(--d);will-change:transform}
+.skewer{position:absolute;left:0;top:0;width:0;height:0}
+.rod{position:absolute;left:calc(var(--d)*-.045);width:calc(var(--d)*.09);border-radius:99px 99px 0 0;background:linear-gradient(90deg,var(--bamboo-dark),var(--bamboo) 40%,#f1dcab 58%,var(--bamboo-dark))}
+.sl{position:absolute;left:calc(var(--d)*-.5);width:var(--d);height:var(--d)}
+.sl .skin{width:100%;height:100%;transform-origin:50% 100%}
+.sl.ghost .skin{opacity:.2}
+.sl.next .skin{opacity:.5;animation:pulse .9s ease-in-out infinite}
+.sl.next::after{content:"";position:absolute;inset:-5%;border-radius:50%;border:1.5px dashed rgba(255,244,223,.8)}
+@keyframes pulse{50%{transform:scale(1.07)}}
+.plate{position:absolute;left:50%;width:calc(var(--d)*3.4);height:calc(var(--d)*.24);margin-left:calc(var(--d)*-1.7);border-radius:99px;background:linear-gradient(var(--bamboo),var(--bamboo-dark));box-shadow:0 5px 0 rgba(0,0,0,.28)}
+.fx{position:absolute;inset:0;pointer-events:none}
+.float{position:absolute;white-space:nowrap;font-size:calc(var(--d)*.36);line-height:1;color:var(--paper);text-shadow:0 2px 0 rgba(0,0,0,.45);transform:translate(-50%,-50%)}
+.float.num{font:400 calc(var(--d)*.56)/1 var(--display)}
+.big{position:absolute;left:50%;width:calc(var(--d)*1.9);height:calc(var(--d)*1.9);margin-left:calc(var(--d)*-.95);display:grid;place-items:center;border-radius:22%;background:var(--seal);color:#fff6ea;font-size:calc(var(--d)*1.1);line-height:1;opacity:0}
+.foot{margin:0;font-size:11px;opacity:.8;text-align:center}
+</style>
+<section class="field" id="field" role="button" tabindex="0" aria-label="點一下，竹籤往上接糰子">
+  <div class="line" id="line"></div>
+  <div class="zone" id="zone"></div>
+  <div id="lane"></div>
+  <div class="plate" id="plate"></div>
+  <div class="skewer" id="skewer"><div class="jab"><div class="rod"></div><div class="slots"></div></div></div>
+  <div class="fx" id="fx"></div>
+</section>
+<p class="foot">最高分會記在這台裝置上</p>
+</main>
+
+<style>
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:20;max-width:520px;margin:0 auto;padding:22px 20px;border-radius:24px 24px 0 0;background:var(--paper);color:var(--ink);box-shadow:0 -14px 44px rgba(0,0,0,.45);transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.9,.3,1);display:flex;flex-direction:column;gap:10px}
+.sheet[hidden]{display:none}
+.sheet.open{transform:none}
+.sheet h2{margin:0;font-size:28px;font-weight:400;line-height:1.2}
+.sheet p{margin:0 0 6px;font-size:15px;opacity:.75;font-variant-numeric:tabular-nums}
+.cta{width:100%;min-height:54px;border:0;border-radius:14px;background:var(--seal);color:#fff6ea;font-size:19px;letter-spacing:.24em;cursor:pointer}
+.alt{position:relative;width:100%;min-height:50px;border-radius:14px;border:2px solid rgba(74,59,71,.3);background:none;color:var(--ink);font-size:16px;cursor:pointer}
+.cta:active,.alt:active{transform:translateY(1px)}
+.pill{position:absolute;top:-8px;right:-3px;padding:3px 7px;border-radius:99px;font-size:11px;line-height:1.1;background:var(--bamboo);color:var(--ink)}
+.sheet button:focus-visible{outline-color:var(--ink)}
+</style>
+<div class="sheet" id="over" role="dialog" aria-labelledby="overTitle" hidden>
+  <h2 id="overTitle">今天先休息吧</h2>
+  <p id="overInfo"></p>
+  <button class="alt" id="reviveBtn" type="button">再給一次機會，接著遞</button>
+  <button class="cta" id="againBtn" type="button">再開一晚</button>
+</div>
+
+
+<script src="../shared/dango.js?v=d9f48b75"></script>
+<script src="../shared/platform.js?v=d9f48b75"></script>
+
+<script>
+/* 接糰子核心：輸送帶、出手判定、訂單、難度。位置單位是「一顆糰子的直徑」，0 是竹籤正上方。純函式，Node 與瀏覽器共用。 */
+const CCore = (() => {
+  const FLAVORS = 8, HIT = .5, PERFECT = .16, COOL = .22;
+  function level(n) {
+    const k = n < 3 ? 3 : n < 8 ? 4 : n < 15 ? 5 : n < 25 ? 6 : n < 40 ? 7 : 8;
+    const len = n < 6 ? 3 : 4;
+    return { k, len, speed: Math.min(5.2, 2 + .12 * n), gap: Math.max(1.2, 1.5 - .01 * n), patience: Math.max(6, 13 - .25 * n) + (len === 4 ? 2.5 : 0) };
+  }
+  function newOrder(S, rnd) {
+    const L = level(S.served);
+    if (S.served > 0 && S.served % 5 === 0 && S.flipAt !== S.served) { S.dir = -S.dir; S.flipAt = S.served; }
+    S.active = S.pool.slice(0, L.k);
+    S.order = []; for (let i = 0; i < L.len; i++) S.order.push(S.active[Math.floor(rnd() * L.k)]);
+    S.got = 0; S.patienceMax = S.patience = L.patience;
+  }
+  /* 出糰子：隨機，但保證客人要的下一顆最多隔兩顆就會出現 */
+  function spawn(S, rnd, x) {
+    const need = S.order[S.got];
+    const f = S.since >= 2 ? need : S.active[Math.floor(rnd() * S.active.length)];
+    S.since = f === need ? 0 : S.since + 1;
+    return { id: S.nextId++, f, x };
+  }
+  function newRun(rnd, hw) {
+    const pool = [0, 1, 2, 3, 4, 5, 6, 7];
+    for (let i = 7; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    const S = { served: 0, score: 0, lives: 3, combo: 0, dir: 1, flipAt: 0, lane: [], order: [], got: 0, patience: 0, patienceMax: 0, active: [], since: 0, nextId: 1, cool: 0, started: false, over: false, revived: false, pool };
+    newOrder(S, rnd);
+    for (let x = hw; x >= -hw; x -= level(0).gap) if (Math.abs(x) > .9) S.lane.push(spawn(S, rnd, x));
+    return S;
+  }
+  function step(S, dt, hw, rnd) {
+    const ev = [];
+    if (S.over) return ev;
+    const L = level(S.served);
+    S.cool = Math.max(0, S.cool - dt);
+    for (const b of S.lane) b.x += L.speed * S.dir * dt;
+    S.lane = S.lane.filter((b) => b.x * S.dir <= hw + .2);
+    const edge = -S.dir * hw;
+    let near = Infinity;
+    for (const b of S.lane) near = Math.min(near, Math.abs(b.x - edge));
+    if (near >= L.gap) S.lane.push(spawn(S, rnd, near === Infinity ? edge : edge + S.dir * (near - L.gap)));
+    if (S.started) {
+      S.patience -= dt;
+      if (S.patience <= 0) {
+        S.lives--; S.combo = 0; ev.push({ type: 'timeout' });
+        if (S.lives <= 0) { S.over = true; ev.push({ type: 'over' }); } else { const d = S.dir; newOrder(S, rnd); if (S.dir !== d) ev.push({ type: 'flip' }); }
+      }
+    }
+    return ev;
+  }
+  function poke(S, rnd) {
+    if (S.over || S.cool > 0) return null;
+    S.cool = COOL; S.started = true;
+    let best = null;
+    for (const b of S.lane) if (Math.abs(b.x) <= HIT && (!best || Math.abs(b.x) < Math.abs(best.x))) best = b;
+    if (!best) return { type: 'miss' };
+    S.lane.splice(S.lane.indexOf(best), 1);
+    if (best.f !== S.order[S.got]) {
+      S.lives--; S.combo = 0;
+      if (S.lives <= 0) S.over = true;
+      return { type: 'wrong', f: best.f, id: best.id, x: best.x, over: S.over };
+    }
+    const perfect = Math.abs(best.x) <= PERFECT;
+    const e = { type: 'catch', f: best.f, id: best.id, x: best.x, perfect, slot: S.got, gain: 10 + (perfect ? 5 : 0) };
+    S.got++;
+    if (S.got === S.order.length) {
+      S.combo = Math.min(10, S.combo + 1);
+      e.gain += 30 + 10 * (S.combo - 1);
+      e.done = true; e.order = S.order.slice(); e.combo = S.combo;
+      S.served++;
+      const d = S.dir; newOrder(S, rnd); e.flip = S.dir !== d;
+    }
+    S.score += e.gain;
+    return e;
+  }
+  function revive(S, rnd) { S.lives = 1; S.over = false; S.revived = true; S.combo = 0; newOrder(S, rnd); }
+  return { FLAVORS, HIT, PERFECT, COOL, level, newRun, step, poke, revive };
+})();
+if (typeof module !== 'undefined') module.exports = CCore;
+
+</script>
+<script>
+(() => {
+'use strict';
+const $ = (id) => document.getElementById(id);
+const root = document.documentElement, field = $('field'), laneBox = $('lane'), skewer = $('skewer'), fx = $('fx'), over = $('over');
+const jabEl = skewer.querySelector('.jab'), rodEl = skewer.querySelector('.rod'), slotsEl = skewer.querySelector('.slots');
+const SAVE_KEY = 'dango-catch-v1';
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fmt = (n) => n.toLocaleString('en-US');
+
+/* ---------- 糰子外觀（三款共用同一組口味） ---------- */
+const { FL, SKIN } = Dango;
+
+/* ---------- 狀態 ---------- */
+let M = null;                 // 跨局：best、runs、muted、stats
+let S = null;                 // 這一局（CCore 的狀態，可序列化）
+let G = null, lock = false, last = 0;
+const laneEls = new Map();
+
+function persist() { platform.save(SAVE_KEY, JSON.stringify(M)); }
+function newRun() {
+  S = CCore.newRun(Math.random, G.hw);
+  S.t0 = Date.now();
+  for (const el of laneEls.values()) el.remove();
+  laneEls.clear(); fx.textContent = '';
+  renderSkewer(); renderLane(); hud();
+  platform.track('run_start', {});
+  platform.gameplayStart();
+}
+
+/* ---------- 版面 ---------- */
+function measure() {
+  const W = field.clientWidth, H = field.clientHeight;
+  const d = Math.max(30, Math.floor(Math.min(W / 6.2, H / 7.6, 66)));
+  const laneY = Math.max(d * .72, H * .13), plateY = H - d * .45;
+  G = { W, H, d, cx: W / 2, laneY, plateY, tipY: laneY + d * 1.15, reach: d * .95, hw: W / 2 / d + .6,
+    slotY: (j) => plateY - d * .08 - d * .74 * j - d };            // 第 j 格的上緣
+  root.style.setProperty('--d', d + 'px');
+  $('line').style.top = laneY + 'px';
+  $('zone').style.top = laneY + 'px';
+  $('plate').style.top = plateY + 'px';
+  skewer.style.transform = `translate3d(${G.cx}px,0,0)`;
+  rodEl.style.top = G.tipY + 'px'; rodEl.style.height = (plateY - G.tipY + 2) + 'px';
+  if (S) { renderSkewer(); renderLane(); }
+}
+function renderSkewer() {
+  slotsEl.innerHTML = S.order.map((f, j) => `<div class="sl ${j < S.got ? 'solid' : j === S.got ? 'next' : 'ghost'}" data-f="${f}" style="top:${G.slotY(j).toFixed(1)}px"><div class="skin">${SKIN[f]}</div></div>`).join('');
+  field.setAttribute('aria-label', '點一下，竹籤往上接糰子。客人要的順序由下到上：' + S.order.map((f) => FL[f].name).join('、') + `。已接 ${S.got} 顆`);
+}
+function renderLane() {
+  const live = new Set();
+  for (const b of S.lane) {
+    let el = laneEls.get(b.id);
+    if (!el) { el = document.createElement('div'); el.className = 'dg skin'; el.dataset.f = b.f; el.innerHTML = SKIN[b.f]; laneBox.appendChild(el); laneEls.set(b.id, el); }
+    el.style.transform = `translate3d(${(G.cx + b.x * G.d - G.d / 2).toFixed(1)}px,${(G.laneY - G.d / 2).toFixed(1)}px,0)`;
+    live.add(b.id);
+  }
+  for (const [id, el] of laneEls) if (!live.has(id)) { el.remove(); laneEls.delete(id); }
+}
+function hud() {
+  $('score').textContent = fmt(S.score);
+  $('best').textContent = '最高 ' + fmt(Math.max(M.best, S.score));
+    $('muteBtn').setAttribute('aria-pressed', M.muted ? 'false' : 'true');
+  $('muteMark').setAttribute('d', M.muted ? 'M17 10l4 4m0-4l-4 4' : 'M16.5 9a4 4 0 0 1 0 6');
+  let h = '';
+  for (let i = 0; i < 3; i++) h += `<div class="skin${i < S.lives ? '' : ' lost'}">${SKIN[2]}</div>`;
+  $('lives').innerHTML = h;
+  $('lives').setAttribute('aria-label', `剩 ${Math.max(0, S.lives)} 次機會`);
+  $('coach').textContent = S.started ? '' : '糰子滑進圓圈時點一下，照竹籤上淡淡的順序，由下往上接。拿錯，或客人等到睡著，左邊的白玉會少一顆。';
+  meter();
+}
+function meter() {
+  const p = Math.max(0, Math.min(1, S.patience / S.patienceMax)), bar = $('pbar');
+  bar.style.transform = `scaleX(${p.toFixed(3)})`;
+  bar.classList.toggle('low', p < .3);
+  $('pwrap').setAttribute('aria-valuenow', Math.round(p * 100));
+}
+
+/* ---------- 音效 ---------- */
+let ac = null;
+function tone(f, dur, type, vol, when) {
+  if (!M || M.muted) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') ac.resume();
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + (when || 0);
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + dur + .03);
+  } catch (e) { /* 沒有聲音也能玩 */ }
+}
+const sfx = {
+  whiff() { tone(230, .06, 'sine', .05); },
+  got(slot, perfect) { tone(520 + slot * 90, .11, 'triangle', .09); if (perfect) tone(1320, .09, 'sine', .06, .05); },
+  bad() { tone(196, .22, 'sine', .08); },
+  serve() { [587, 740, 880, 1175].forEach((f, i) => tone(f, .15, 'triangle', .08, .05 + i * .07)); },
+  late() { tone(196, .28, 'triangle', .07); },
+  over() { [392, 330, 262].forEach((f, i) => tone(f, .28, 'triangle', .08, i * .16)); },
+};
+function anim(el, frames, opts) { return reduce || !el.animate ? null : el.animate(frames, opts); }
+
+/* ---------- 效果 ---------- */
+function floatText(text, x, y, num) {
+  if (reduce) return;
+  const el = document.createElement('div');
+  el.className = 'float' + (num ? ' num' : ''); el.textContent = text;
+  el.style.left = x + 'px'; el.style.top = y + 'px';
+  fx.appendChild(el);
+  el.animate([{ transform: 'translate(-50%,-50%)', opacity: 1 }, { transform: `translate(-50%,calc(-50% - ${G.d * .9}px))`, opacity: 0 }], { duration: 850, easing: 'ease-out', fill: 'both' }).onfinish = () => el.remove();
+}
+function bigStamp(combo) {
+  if (reduce) return;
+  const el = document.createElement('div');
+  el.className = 'big'; el.textContent = combo >= 7 ? '神' : combo >= 4 ? '絕' : combo >= 2 ? '讚' : '好';
+  el.style.top = (G.laneY + G.d * 1.6) + 'px';
+  fx.appendChild(el);
+  el.animate([
+    { transform: 'rotate(-8deg) scale(2.3)', opacity: 0 },
+    { transform: 'rotate(-8deg) scale(1)', opacity: 1, offset: .25 },
+    { transform: 'rotate(-8deg) scale(1)', opacity: 1, offset: .7 },
+    { transform: 'rotate(-8deg) scale(1.06)', opacity: 0 },
+  ], { duration: 720, easing: 'cubic-bezier(.2,1.2,.4,1)', fill: 'both' }).onfinish = () => el.remove();
+}
+function swapSkewer(served) {
+  // 完成或逾時：舊的那串滑走，新的一串從另一邊進來
+  if (!reduce) {
+    const old = skewer.cloneNode(true);
+    old.removeAttribute('id'); field.insertBefore(old, fx);
+    const out = served ? G.W * .9 : -G.W * .9;
+    old.animate([{ transform: `translate3d(${G.cx}px,0,0)`, opacity: 1 }, { transform: `translate3d(${G.cx + out}px,${-G.d * .2}px,0) rotate(${served ? 9 : -9}deg)`, opacity: 0 }], { duration: 380, delay: served ? 150 : 0, easing: 'ease-in', fill: 'both' }).onfinish = () => old.remove();
+    skewer.animate([{ transform: `translate3d(${G.cx - out * .6}px,0,0)`, opacity: 0 }, { transform: `translate3d(${G.cx}px,0,0)`, opacity: 1 }], { duration: 260, delay: served ? 190 : 60, easing: 'ease-out', fill: 'backwards' });
+  }
+  renderSkewer();
+}
+
+/* ---------- 玩法 ---------- */
+function doPoke() {
+  if (lock || !S || S.over) return;
+  const e = CCore.poke(S, Math.random);
+  if (!e) return;
+  anim(jabEl, [{ transform: 'translateY(0)' }, { transform: `translateY(${-G.reach}px)`, offset: .38 }, { transform: 'translateY(0)' }], { duration: 200, easing: 'ease-out' });
+  if (e.type === 'miss') { sfx.whiff(); hud(); return; }
+  const el = laneEls.get(e.id);
+  laneEls.delete(e.id);
+  if (e.type === 'wrong') {
+    if (el) { const a = anim(el, [{ transform: el.style.transform, opacity: 1 }, { transform: el.style.transform + ` translate(${G.d * .9}px,${-G.d * 1.1}px) rotate(160deg) scale(.5)`, opacity: 0 }], { duration: 380, easing: 'ease-out', fill: 'both' }); if (a) a.onfinish = () => el.remove(); else el.remove(); }
+    anim(field, [{ transform: 'translateX(0)' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(7px)' }, { transform: 'translateX(0)' }], { duration: 200 });
+    floatText('不是這顆，沒關係', G.cx, G.laneY + G.d);
+    sfx.bad(); hud();
+    if (e.over) gameOver();
+    return;
+  }
+  if (el) el.remove();
+  const y = G.laneY - G.d / 2 - G.slotY(e.slot);
+  if (e.done) {
+    // 先把最後一顆補上，再整串送走
+    const lastEl = slotsEl.children[e.slot]; if (lastEl) lastEl.className = 'sl solid';
+    swapSkewer(true); bigStamp(e.combo); sfx.serve();
+    platform.track('order_served', { served: S.served, combo: e.combo });
+    if (e.flip) floatText('糰子換邊來了', G.cx, G.laneY - G.d * .1);
+  } else {
+    const sl = slotsEl.children[e.slot], nx = slotsEl.children[e.slot + 1];
+    if (sl) { sl.className = 'sl solid'; const sk = sl.firstChild; const a = anim(sk, [{ transform: `translate(${e.x * G.d}px,${y}px)` }, { transform: 'translate(0,0)' }], { duration: 160, easing: 'cubic-bezier(.5,0,.9,.6)' }); if (a) a.onfinish = () => anim(sk, [{ transform: 'scale(1.13,.85)' }, { transform: 'scale(.96,1.05)' }, { transform: 'scale(1)' }], { duration: 180, easing: 'ease-out' }); }
+    if (nx) nx.className = 'sl next';
+    sfx.got(e.slot, e.perfect);
+  }
+  floatText('+' + e.gain, G.cx + G.d * 1.25, G.laneY + G.d * .9, true);
+  if (e.perfect) floatText('準', G.cx - G.d * 1.2, G.laneY + G.d * .9);
+  anim($('score'), [{ transform: 'scale(1)' }, { transform: 'scale(1.16)' }, { transform: 'scale(1)' }], { duration: 200 });
+  hud();
+}
+function onStep(e) {
+  if (e.type === 'timeout') { floatText('客人睡著了，明天再來', G.cx, G.laneY + G.d * 1.6); sfx.late(); if (!S.over) swapSkewer(false); hud(); }
+  else if (e.type === 'flip') floatText('糰子換邊來了', G.cx, G.laneY - G.d * .1);
+  else if (e.type === 'over') gameOver();
+}
+function gameOver() {
+  platform.gameplayStop();
+  platform.track('run_end', { score: S.score, served: S.served, duration_s: Math.round((Date.now() - S.t0) / 1000) });
+  if (S.score > M.best) { M.best = S.score; S.newBest = true; }
+  persist(); sfx.over(); hud();
+  setTimeout(openOver, reduce ? 0 : 650);
+}
+function openOver() {
+  if (!S.over) return;
+  $('overInfo').textContent = `今晚 ${fmt(S.score)} 分 · 遞出 ${S.served} 串 · 最高 ${fmt(M.best)} 分` + (S.newBest ? ' · 新紀錄' : '');
+  $('reviveBtn').hidden = !!S.revived;
+  over.hidden = false; void over.offsetWidth; over.classList.add('open');
+  $('againBtn').focus({ preventScroll: true });
+}
+function closeOver() { over.classList.remove('open'); setTimeout(() => { if (!over.classList.contains('open')) over.hidden = true; }, 330); }
+async function revive() {
+  if (lock || !S.over || S.revived || !over.classList.contains('open')) return;
+  if (await platform.showRewarded('revive', '多一次機會，從新的一串開始') !== 'completed') return;
+  platform.track('reward_granted', { placement: 'revive' });
+  CCore.revive(S, Math.random);
+  S.started = false;            // 等玩家再點第一下，耐心才開始倒數
+  closeOver(); renderSkewer(); hud();
+  platform.gameplayStart();
+}
+async function again() {
+  if (lock || !S.over || !over.classList.contains('open')) return;
+  closeOver();
+  M.runs++; persist();
+  if (M.runs % 2 === 0) await platform.showInterstitial('run_end');
+  newRun();
+}
+
+/* ---------- 迴圈 ---------- */
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (!S || lock || S.over || document.hidden || dt <= 0) return;
+  for (const e of CCore.step(S, dt, G.hw, Math.random)) onStep(e);
+  renderLane(); meter();
+}
+
+/* ---------- 啟動 ---------- */
+field.addEventListener('pointerdown', (e) => { e.preventDefault(); doPoke(); });
+field.addEventListener('contextmenu', (e) => e.preventDefault());
+document.addEventListener('keydown', (e) => {
+  const a = document.activeElement;
+  if ((e.key === ' ' || e.key === 'Enter') && !e.repeat && (a === field || a === document.body || !a)) { e.preventDefault(); doPoke(); }
+});
+$('reviveBtn').addEventListener('click', revive);
+$('againBtn').addEventListener('click', again);
+$('muteBtn').addEventListener('click', () => { M.muted = !M.muted; persist(); hud(); if (!M.muted) sfx.got(0, false); });
+if (window.ResizeObserver) new ResizeObserver(measure).observe(field); else window.addEventListener('resize', measure);
+if (!reduce) setInterval(() => {
+  if (!S || document.hidden || S.over) return;
+  const all = field.querySelectorAll('.dg .eyes, .sl.solid .eyes');
+  if (all.length) anim(all[Math.floor(Math.random() * all.length)], [{ transform: 'scaleY(1)' }, { transform: 'scaleY(.1)' }, { transform: 'scaleY(1)' }], { duration: 170 });
+}, 1300);
+
+let booted = false;
+function start(data) {
+  if (booted) return;
+  booted = true;
+  measure();
+  if (data && data.M && data.M.stats && data.S && Array.isArray(data.S.lane) && Array.isArray(data.S.order)) {
+    M = data.M; S = data.S;
+    renderSkewer(); renderLane(); hud();
+    if (S.over) openOver();
+  } else {
+    let saved = {};
+    try { saved = JSON.parse(platform.load(SAVE_KEY) || '{}') || {}; } catch (e) { saved = {}; }
+    const st = saved.stats || {};
+    M = { best: saved.best | 0, runs: saved.runs | 0, muted: !!saved.muted, stats: { interstitial: st.interstitial | 0, rewarded: st.rewarded | 0 } };
+    newRun();
+  }
+  last = performance.now();
+  requestAnimationFrame(frame);
+}
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => ({ M, S }));
+if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+})();
+</script>
+</body>
+</html>

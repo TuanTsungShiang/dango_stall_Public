@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>串糰子</title>
+<meta name="description" content="把一樣的話串在一起。糰子攤的排序小遊戲。">
+<meta name="theme-color" content="#4a5182">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/theme.css?v=d9f48b75">
+<link rel="stylesheet" href="../shared/game.css?v=d9f48b75">
+</head>
+<body>
+<main class="app">
+
+<style>
+.hud{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.lv{margin:0;display:flex;align-items:baseline;gap:6px;font-size:18px;font-weight:400;letter-spacing:.1em}
+.lv b{font:400 54px/.86 var(--display);letter-spacing:0}
+.hud-right{display:flex;align-items:center;gap:12px}
+.moves{font-size:15px;font-variant-numeric:tabular-nums;opacity:.85}
+.round{width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,244,223,.07);display:grid;place-items:center;cursor:pointer}
+.round svg{width:20px;height:20px}
+.coach{margin:0;min-height:3em;font-size:14px;opacity:.82;text-wrap:balance}
+</style>
+<header class="hud">
+  <h1 class="lv">第<b id="lvNum">1</b>關</h1>
+  <div class="hud-right">
+    <span class="moves" id="moves">0 步</span>
+    <a class="home" href="../" aria-label="回到糰子攤"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10l2-6h12l2 6"/><path d="M4 10a2.7 2.7 0 0 0 5.3 0a2.7 2.7 0 0 0 5.4 0a2.7 2.7 0 0 0 5.3 0"/><path d="M5.5 13v7h13v-7"/></svg></a>
+    <button class="round" id="muteBtn" type="button" aria-label="音效" aria-pressed="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10z"/><path id="muteMark" d="M16.5 9a4 4 0 0 1 0 6"/></svg>
+    </button>
+  </div>
+</header>
+<p class="coach" id="coach" aria-live="polite"></p>
+
+<style>
+.board{position:relative;flex:1;min-height:0;--d:48px}
+.plate{position:absolute;z-index:0;border-radius:999px;background:linear-gradient(var(--bamboo),var(--bamboo-dark));box-shadow:0 5px 0 rgba(0,0,0,.28)}
+.stick{position:absolute;z-index:1;padding:0;border:0;background:none;border-radius:14px;cursor:pointer}
+.stick::before{content:"";position:absolute;left:50%;top:calc(var(--d)*.42);bottom:calc(var(--d)*.2);width:max(4px,calc(var(--d)*.09));transform:translateX(-50%);border-radius:99px 99px 0 0;background:linear-gradient(90deg,var(--bamboo-dark),var(--bamboo) 40%,#f1dcab 58%,var(--bamboo-dark))}
+.stamp{position:absolute;left:50%;bottom:calc(var(--d)*-.22);width:calc(var(--d)*.58);height:calc(var(--d)*.58);margin-left:calc(var(--d)*-.29);display:grid;place-items:center;border-radius:24%;background:var(--seal);color:#fff6ea;font-size:calc(var(--d)*.34);line-height:1;transform:rotate(-8deg) scale(0);opacity:0}
+.stick.is-done .stamp{transform:rotate(-8deg) scale(1);opacity:1;transition:transform .26s cubic-bezier(.2,1.7,.4,1),opacity .12s}
+.ball{position:absolute;left:0;top:0;z-index:2;width:var(--d);height:var(--d);pointer-events:none;transition:transform .16s cubic-bezier(.3,1.4,.5,1);will-change:transform}
+.ball.fly{z-index:9!important}
+.no-t .ball{transition:none}
+.skin{width:100%;height:100%;transform-origin:50% 100%}
+.skin svg{display:block;width:100%;height:100%;overflow:visible}
+.eyes{transform-box:fill-box;transform-origin:center}
+</style>
+<section class="board" id="board" aria-label="竹籤和糰子"></section>
+
+<style>
+.bar{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding-top:6px}
+.bar button{position:relative;min-height:60px;padding:6px 2px;border-radius:14px;border:1.5px solid rgba(255,244,223,.16);background:rgba(255,244,223,.07);font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer}
+.bar button:active{transform:translateY(1px);background:rgba(255,244,223,.15)}
+.bar button[aria-disabled="true"]{opacity:.38}
+.bar svg{width:22px;height:22px}
+.pill{position:absolute;top:-8px;right:-3px;padding:3px 7px;border-radius:99px;font-size:11px;line-height:1.1;background:var(--paper);color:var(--ink);font-variant-numeric:tabular-nums}
+.pill-ad{background:var(--bamboo)}
+.foot{margin:0;font-size:11px;opacity:.8;text-align:center}
+</style>
+<nav class="bar" aria-label="操作">
+  <button id="undoBtn" type="button">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6 3 11l5 5"/><path d="M3 11h11a5 5 0 0 1 0 10h-3"/></svg>
+    撤銷<span class="pill" id="undoN">5</span>
+  </button>
+  <button id="restartBtn" type="button">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg>
+    重來
+  </button>
+  <button id="extraBtn" type="button">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v18"/><path d="M5 21h6"/><path d="M17 8v8M13 12h8"/></svg>
+    加一支
+  </button>
+  <button id="skipBtn" type="button">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l7 6-7 6z"/><path d="M13 6l7 6-7 6z"/></svg>
+    跳過
+  </button>
+</nav>
+<p class="foot">進度會記在這台裝置上</p>
+</main>
+
+<style>
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:20;max-width:520px;margin:0 auto;padding:22px 20px 22px;border-radius:24px 24px 0 0;background:var(--paper);color:var(--ink);box-shadow:0 -14px 44px rgba(0,0,0,.45);transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.9,.3,1)}
+.sheet[hidden]{display:none}
+.sheet.open{transform:none}
+.sheet h2{margin:0;font-size:28px;font-weight:400;line-height:1.2}
+.sheet p{margin:6px 0 16px;font-size:15px;opacity:.75;font-variant-numeric:tabular-nums}
+.cta{width:100%;min-height:54px;border:0;border-radius:14px;background:var(--seal);color:#fff6ea;font-size:19px;letter-spacing:.24em;cursor:pointer}
+.cta:active{transform:translateY(1px)}
+.sheet button:focus-visible{outline-color:var(--ink)}
+</style>
+<div class="sheet" id="win" role="dialog" aria-labelledby="winTitle" hidden>
+  <h2 id="winTitle">全部串好了</h2>
+  <p id="winInfo"></p>
+  <button class="cta" id="nextBtn" type="button">下一關</button>
+</div>
+
+
+<script src="../shared/dango.js?v=d9f48b75"></script>
+<script src="../shared/platform.js?v=d9f48b75"></script>
+
+<script>
+/* 共用核心：規則、種子亂數、關卡生成、求解器。純函式，Node 與瀏覽器共用。 */
+const Core = (() => {
+  const CAP = 4, FLAVORS = 8;
+
+  function rng(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function levelSpec(n) {
+    let colors;
+    if (n <= 1) colors = 2;
+    else if (n <= 3) colors = 3;
+    else if (n <= 8) colors = 4;
+    else if (n <= 15) colors = 5;
+    else if (n <= 25) colors = 6;
+    else if (n <= 40) colors = 7;
+    else colors = 8;
+    const empties = n <= 1 ? 1 : 2;
+    let hidden = 0;
+    if (n >= 5) hidden = (n >= 10 && n % 5 === 0) ? 3 : 2;
+    return { colors, empties, hidden, cap: CAP };
+  }
+
+  const uniform = (s) => { for (let i = 1; i < s.length; i++) if (s[i] !== s[0]) return false; return true; };
+  const complete = (s, cap) => s.length === cap && uniform(s);
+  const solved = (st, cap) => st.every((s) => s.length === 0 || complete(s, cap));
+
+  /* 一次移動：頂端同色的一整串，放得下幾顆就移幾顆 */
+  function runLen(s) {
+    let r = 1;
+    while (r < s.length && s[s.length - 1 - r] === s[s.length - 1]) r++;
+    return r;
+  }
+  function movable(st, from, to, cap) {
+    const s = st[from], d = st[to];
+    if (from === to || !s.length || complete(s, cap) || d.length === cap) return 0;
+    if (d.length && d[d.length - 1] !== s[s.length - 1]) return 0;
+    return Math.min(runLen(s), cap - d.length);
+  }
+
+  function solve(sticks, cap, limit = 150000) {
+    const st = sticks.map((s) => s.slice());
+    const seen = new Set();
+    const path = [];
+    let nodes = 0;
+    const key = () => st.map((s) => s.join('')).sort().join('|');
+    function dfs() {
+      if (solved(st, cap)) return true;
+      if (++nodes > limit) return false;
+      const k = key();
+      if (seen.has(k)) return false;
+      seen.add(k);
+      const moves = [];
+      for (let i = 0; i < st.length; i++) {
+        const s = st[i];
+        if (!s.length || complete(s, cap)) continue;
+        const top = s[s.length - 1], run = runLen(s);
+        let usedEmpty = false;
+        for (let j = 0; j < st.length; j++) {
+          if (j === i) continue;
+          const d = st[j];
+          if (d.length === cap) continue;
+          let score;
+          if (d.length === 0) {
+            if (run === s.length || usedEmpty) continue;
+            usedEmpty = true;
+            score = 0;
+          } else if (d[d.length - 1] !== top) continue;
+          else score = 10 + (uniform(d) ? 5 : 0) + (run <= cap - d.length ? 3 : 0);
+          moves.push([i, j, Math.min(run, cap - d.length), score]);
+        }
+      }
+      moves.sort((a, b) => b[3] - a[3]);
+      for (const [i, j, n] of moves) {
+        for (let x = 0; x < n; x++) st[j].push(st[i].pop());
+        path.push([i, j, n]);
+        if (dfs()) return true;
+        path.pop();
+        for (let x = 0; x < n; x++) st[i].push(st[j].pop());
+      }
+      return false;
+    }
+    return dfs() ? { path: path.slice(), nodes } : null;
+  }
+
+  function generate(n) {
+    const spec = levelSpec(n);
+    const { colors, empties, cap } = spec;
+    for (let attempt = 0; attempt < 200; attempt++) {
+      const r = rng((Math.imul(n, 2654435761) + attempt * 40503 + 12345) >>> 0);
+      // 從 8 種口味裡抽出本關要用的
+      const pool = Array.from({ length: FLAVORS }, (_, i) => i);
+      for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+      const flavors = pool.slice(0, colors);
+      const balls = [];
+      for (const f of flavors) for (let i = 0; i < cap; i++) balls.push(f);
+      for (let i = balls.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [balls[i], balls[j]] = [balls[j], balls[i]]; }
+      const sticks = [];
+      for (let i = 0; i < colors; i++) sticks.push(balls.slice(i * cap, i * cap + cap));
+      for (let i = 0; i < empties; i++) sticks.push([]);
+      if (sticks.some((s) => complete(s, cap))) continue;
+      const sol = solve(sticks, cap);
+      if (!sol) continue;
+      return { n, spec, sticks, attempt, solutionLength: sol.path.length, path: sol.path };
+    }
+    throw new Error('level ' + n + ' could not be generated');
+  }
+
+  return { CAP, FLAVORS, rng, levelSpec, uniform, complete, solved, runLen, movable, solve, generate };
+})();
+if (typeof module !== 'undefined') module.exports = Core;
+
+</script>
+<script>
+(() => {
+'use strict';
+const $ = (id) => document.getElementById(id);
+const board = $('board');
+const CAP = Core.CAP, SAVE_KEY = 'dango-sort-v1';
+const LIFT = .75, PITCH = .74, PLATE = .26, COL = 1.22;
+const STACK = (CAP - 1) * PITCH + 1, ROW = LIFT + STACK + PLATE + .4;
+const FLY = 240, STAG = 45;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- 糰子外觀：每種口味有自己的顏色、表情和配料，不只靠顏色分辨 ---------- */
+const { FL, SKIN, WRAP } = Dango;
+
+/* ---------- 狀態 ---------- */
+let S = null;                 // 可序列化的遊戲狀態
+let sel = -1, lock = false, done = new Set(), G = null;
+const els = new Map();        // 糰子 id → { ball, skin }
+let stickEls = [], plateEls = [];
+
+const isDone = (s) => s.length === CAP && s.every((b) => b.c === s[0].c);
+function run(i) {
+  const s = S.sticks[i];
+  if (!s.length) return 0;
+  let r = 1;
+  while (r < s.length && !s[s.length - 1 - r].h && s[s.length - 1 - r].c === s[s.length - 1].c) r++;
+  return r;
+}
+function canMove(from, to) {
+  const s = S.sticks[from], d = S.sticks[to];
+  if (from === to || !s.length || isDone(s) || d.length === CAP) return 0;
+  if (d.length && d[d.length - 1].c !== s[s.length - 1].c) return 0;
+  return Math.min(run(from), CAP - d.length);
+}
+function persist() { platform.save(SAVE_KEY, JSON.stringify({ level: S.level, muted: S.muted, stats: S.stats })); }
+
+function newLevel(n) {
+  const L = Core.generate(n);
+  let id = 0;
+  S.level = n;
+  S.sticks = L.sticks.map((s) => s.map((c, j) => ({ id: id++, c, h: j < Math.min(L.spec.hidden, s.length - 1) })));
+  S.initial = JSON.stringify(S.sticks);
+  S.moves = 0; S.undoLeft = 5; S.history = []; S.extraUsed = false; S.won = false; S.t0 = Date.now();
+  sel = -1;
+  persist(); build();
+  platform.track('level_start', { level_id: n });
+  platform.gameplayStart();
+}
+
+/* ---------- 版面 ---------- */
+function measure() {
+  const n = S.sticks.length, W = board.clientWidth, H = board.clientHeight;
+  const rows = n <= 5 ? 1 : 2, per = Math.ceil(n / rows);
+  const d = Math.max(26, Math.floor(Math.min(W / (per * COL), H / (rows * ROW), 72)));
+  const colW = d * COL, rowH = d * ROW, y0 = Math.max(0, (H - rows * rowH) / 2 + d * .1);
+  const pos = [];
+  for (let i = 0; i < n; i++) {
+    const r = Math.floor(i / per), count = r < rows - 1 ? per : n - per * (rows - 1);
+    const x0 = (W - count * colW) / 2;
+    pos.push({ r, x0, count, cx: x0 + (i % per) * colW + colW / 2, top: y0 + r * rowH });
+  }
+  return { d, colW, rows, pos };
+}
+const slot = (i, j) => ({ x: G.pos[i].cx - G.d / 2, y: G.pos[i].top + (LIFT + (CAP - 1 - j) * PITCH) * G.d });
+function ballPos(i, j) {
+  const p = slot(i, j);
+  if (i === sel && j >= S.sticks[i].length - run(i)) p.y -= G.d * .55;
+  return p;
+}
+const T = (p) => `translate3d(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px,0)`;
+
+function addStickEl(i) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'stick';
+  b.innerHTML = '<span class="stamp" aria-hidden="true">好</span>';
+  b.addEventListener('click', () => tap(i));
+  board.appendChild(b); stickEls[i] = b;
+}
+function addBallEl(b) {
+  const ball = document.createElement('div'); ball.className = 'ball';
+  const skin = document.createElement('div'); skin.className = 'skin';
+  skin.innerHTML = b.h ? WRAP : SKIN[b.c];
+  ball.appendChild(skin); board.appendChild(ball);
+  els.set(b.id, { ball, skin });
+}
+function build() {
+  board.textContent = ''; els.clear(); stickEls = []; plateEls = [];
+  for (let r = 0; r < 2; r++) { const p = document.createElement('div'); p.className = 'plate'; board.appendChild(p); plateEls.push(p); }
+  S.sticks.forEach((_, i) => addStickEl(i));
+  for (const s of S.sticks) for (const b of s) addBallEl(b);
+  done = new Set(); S.sticks.forEach((s, i) => { if (isDone(s)) done.add(i); });
+  layout(true); hud();
+}
+function layout(instant) {
+  if (!S) return;
+  G = measure();
+  const d = G.d;
+  if (instant) board.classList.add('no-t');
+  board.style.setProperty('--d', d + 'px');
+  plateEls.forEach((p, r) => {
+    const first = G.pos.find((q) => q.r === r);
+    if (!first) { p.style.display = 'none'; return; }
+    p.style.display = '';
+    p.style.left = (first.x0 + G.colW * .06) + 'px';
+    p.style.width = (first.count * G.colW - G.colW * .12) + 'px';
+    p.style.top = (first.top + (LIFT + STACK) * d) + 'px';
+    p.style.height = (PLATE * d) + 'px';
+  });
+  S.sticks.forEach((s, i) => {
+    const e = stickEls[i], q = G.pos[i];
+    e.style.left = (q.cx - G.colW / 2) + 'px'; e.style.top = q.top + 'px';
+    e.style.width = G.colW + 'px'; e.style.height = ((LIFT + STACK + PLATE) * d) + 'px';
+    e.classList.toggle('is-done', done.has(i));
+    e.setAttribute('aria-label', `第 ${i + 1} 支，由下到上：` + (s.length ? s.map((b) => (b.h ? '紙包著，還沒想好' : FL[b.c].name)).join('、') : '空的') + (i === sel ? '（已拿起）' : ''));
+    s.forEach((b, j) => { const el = els.get(b.id).ball; el.style.transform = T(ballPos(i, j)); el.style.zIndex = 2 + j; });
+  });
+  if (instant) { void board.offsetWidth; board.classList.remove('no-t'); }
+}
+
+const COACH = { 1: '把一樣的話串在一起。點一支竹籤拿起糰子，再點另一支放下。', 2: '同口味才能疊在一起。每支竹籤串滿同一種就完成。', 5: '紙包著的，是還沒想好的話。拿走上面那顆就會打開。' };
+function hud() {
+  $('lvNum').textContent = S.level;
+  $('moves').textContent = S.moves + ' 步';
+  $('undoN').textContent = S.undoLeft;
+  $('extraBtn').setAttribute('aria-disabled', S.extraUsed ? 'true' : 'false');
+    $('muteBtn').setAttribute('aria-pressed', S.muted ? 'false' : 'true');
+  $('muteMark').setAttribute('d', S.muted ? 'M17 10l4 4m0-4l-4 4' : 'M16.5 9a4 4 0 0 1 0 6');
+  let stuck = !S.won && !S.sticks.every((x) => !x.length || isDone(x));
+  if (stuck) for (let i = 0; i < S.sticks.length && stuck; i++) for (let j = 0; j < S.sticks.length; j++) {
+    if (canMove(i, j) && !(S.sticks[j].length === 0 && run(i) === S.sticks[i].length)) { stuck = false; break; }
+  }
+  $('coach').textContent = stuck ? '卡住了，沒關係。可以撤銷、重來，或加一支竹籤。' : (COACH[S.level] || '');
+}
+
+/* ---------- 音效 ---------- */
+let ac = null;
+function tone(f, dur, type, vol, when) {
+  if (!S || S.muted) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') ac.resume();
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + (when || 0);
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + dur + .03);
+  } catch (e) { /* 沒有聲音也能玩 */ }
+}
+const sfx = {
+  pick() { tone(720, .08, 'triangle', .07); },
+  drop() { tone(300, .11, 'sine', .13); },
+  bad() { tone(150, .12, 'triangle', .06); },
+  done() { [587, 740, 880].forEach((f, i) => tone(f, .14, 'triangle', .08, i * .07)); },
+  win() { [523, 659, 784, 1047].forEach((f, i) => tone(f, .22, 'triangle', .09, i * .09)); },
+};
+
+/* ---------- 動畫 ---------- */
+function anim(el, frames, opts) { return reduce || !el.animate ? null : el.animate(frames, opts); }
+function squash(b) { anim(els.get(b.id).skin, [{ transform: 'scale(1.13,.85)' }, { transform: 'scale(.96,1.05)' }, { transform: 'scale(1)' }], { duration: 190, easing: 'ease-out' }); }
+function fly(b, start, from, to, x) {
+  const el = els.get(b.id).ball, end = slot(to, S.sticks[to].indexOf(b));
+  const y1 = G.pos[from].top - G.d * .05, y2 = G.pos[to].top - G.d * .05;
+  el.classList.add('fly');
+  const a = anim(el, [
+    { transform: T(start), easing: 'cubic-bezier(.3,0,.6,1)' },
+    { transform: T({ x: start.x, y: y1 }), offset: .22, easing: 'cubic-bezier(.4,0,.2,1)' },
+    { transform: T({ x: end.x, y: y2 }), offset: .7, easing: 'cubic-bezier(.5,0,.9,.6)' },
+    { transform: T(end) },
+  ], { duration: FLY, delay: x * STAG, fill: 'backwards' });
+  const land = () => { el.classList.remove('fly'); squash(b); if (x === 0) sfx.drop(); };
+  if (a) a.onfinish = land; else land();
+}
+function flip(b, delay) {
+  const skin = els.get(b.id).skin;
+  const a = anim(skin, [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: 90, delay, fill: 'both' });
+  const swap = () => {
+    skin.innerHTML = SKIN[b.c];
+    if (a) a.cancel();
+    anim(skin, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1.12)' }, { transform: 'scaleX(1)' }], { duration: 170, easing: 'ease-out' });
+  };
+  if (a) a.onfinish = swap; else swap();
+}
+function hop(b, delay) { anim(els.get(b.id).skin, [{ transform: 'translateY(0)' }, { transform: 'translateY(-16%)' }, { transform: 'translateY(0)' }], { duration: 280, delay, easing: 'ease-out' }); }
+function shake(i) {
+  const f = [{ transform: 'translateX(0)' }, { transform: 'translateX(-6%)' }, { transform: 'translateX(6%)' }, { transform: 'translateX(0)' }];
+  S.sticks[i].forEach((b) => anim(els.get(b.id).skin, f, { duration: 170 }));
+  anim(stickEls[i], f, { duration: 170 });
+}
+function nudge(el) { anim(el, [{ transform: 'translateX(0)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(0)' }], { duration: 160 }); }
+
+/* ---------- 玩法 ---------- */
+function tap(i) {
+  if (lock || S.won) return;
+  const s = S.sticks[i], pickable = s.length && !isDone(s);
+  if (sel === -1) {
+    if (pickable) { sel = i; sfx.pick(); layout(); } else shake(i);
+    return;
+  }
+  if (sel === i) { sel = -1; layout(); return; }
+  const k = canMove(sel, i);
+  if (k > 0) move(sel, i, k, false);
+  else if (pickable) { sel = i; sfx.pick(); layout(); }
+  else { shake(i); sfx.bad(); }
+}
+function move(from, to, k, isUndo) {
+  const s = S.sticks[from], d = S.sticks[to];
+  const starts = [], moved = [], reveal = [];
+  for (let x = 0; x < k; x++) starts.push(ballPos(from, s.length - 1 - x));
+  sel = -1;
+  for (let x = 0; x < k; x++) { const b = s.pop(); d.push(b); moved.push(b); }
+  if (s.length && s[s.length - 1].h) { s[s.length - 1].h = false; reveal.push(s[s.length - 1]); }
+  if (isDone(d)) for (const b of d) if (b.h) { b.h = false; reveal.push(b); }
+  if (!isUndo) { S.history.push({ from, to, k }); S.moves++; }
+  layout(); hud();
+  moved.forEach((b, x) => fly(b, starts[x], from, to, x));
+  reveal.forEach((b) => flip(b, 130));
+  setTimeout(settle, reduce ? 0 : FLY + (k - 1) * STAG + 30);
+}
+function settle() {
+  const now = new Set(); let fresh = false;
+  S.sticks.forEach((s, i) => { if (isDone(s)) { now.add(i); if (!done.has(i)) { fresh = true; s.forEach((b, j) => hop(b, j * 60)); } } });
+  done = now;
+  stickEls.forEach((e, i) => e.classList.toggle('is-done', done.has(i)));
+  if (!S.won && S.sticks.every((s) => !s.length || isDone(s))) {
+    S.won = true;
+    platform.gameplayStop();
+    platform.track('level_complete', { level_id: S.level, moves: S.moves, duration_s: Math.round((Date.now() - S.t0) / 1000), undos_used: 5 - S.undoLeft });
+    sfx.win();
+    S.sticks.forEach((s, i) => s.forEach((b, j) => hop(b, 200 + i * 50 + j * 40)));
+    hud();
+    setTimeout(openWin, reduce ? 0 : 750);
+  } else if (fresh) sfx.done();
+}
+async function undo() {
+  if (lock || S.won) return;
+  if (!S.history.length) { nudge($('undoBtn')); return; }
+  if (S.undoLeft <= 0) {
+    if (await platform.showRewarded('undo_refill', '再撤銷 5 次') === 'completed') { S.undoLeft = 5; platform.track('reward_granted', { placement: 'undo_refill' }); hud(); }
+    return;
+  }
+  const h = S.history.pop();
+  S.undoLeft--; S.moves = Math.max(0, S.moves - 1);
+  move(h.to, h.from, h.k, true);
+}
+function restart() {
+  if (lock || S.won) return;
+  platform.track('level_restart', { level_id: S.level, moves: S.moves });
+  S.sticks = JSON.parse(S.initial);
+  S.moves = 0; S.undoLeft = 5; S.history = []; S.extraUsed = false; sel = -1;
+  build();
+}
+async function extra() {
+  if (lock || S.won) return;
+  if (S.extraUsed) { nudge($('extraBtn')); return; }
+  if (await platform.showRewarded('extra_tube', '多一支空竹籤') !== 'completed') return;
+  platform.track('reward_granted', { placement: 'extra_tube' });
+  S.extraUsed = true; S.sticks.push([]); sel = -1;
+  addStickEl(S.sticks.length - 1); layout(); hud();
+}
+async function skip() {
+  if (lock || S.won) return;
+  if (await platform.showRewarded('skip_level', '直接到下一關') !== 'completed') return;
+  platform.track('reward_granted', { placement: 'skip_level' });
+  newLevel(S.level + 1);
+}
+
+/* ---------- 過關面板 ---------- */
+const win = $('win');
+function openWin() {
+  $('winInfo').textContent = `第 ${S.level} 關 · 用了 ${S.moves} 步。同一句話，都在一起了。`;
+  win.hidden = false; void win.offsetWidth; win.classList.add('open');
+  $('nextBtn').focus({ preventScroll: true });
+}
+async function next() {
+  if (lock || !S.won || !win.classList.contains('open')) return;
+  win.classList.remove('open');
+  setTimeout(() => { win.hidden = true; }, 330);
+  if (S.level % 3 === 0) await platform.showInterstitial('level_end');
+  newLevel(S.level + 1);
+}
+
+/* ---------- 啟動 ---------- */
+$('undoBtn').addEventListener('click', undo);
+$('restartBtn').addEventListener('click', restart);
+$('extraBtn').addEventListener('click', extra);
+$('skipBtn').addEventListener('click', skip);
+$('nextBtn').addEventListener('click', next);
+$('muteBtn').addEventListener('click', () => { S.muted = !S.muted; persist(); hud(); if (!S.muted) sfx.pick(); });
+if (window.ResizeObserver) new ResizeObserver(() => layout(true)).observe(board); else window.addEventListener('resize', () => layout(true));
+if (!reduce) setInterval(() => {
+  if (!S || document.hidden) return;
+  const open = []; for (const s of S.sticks) for (const b of s) if (!b.h) open.push(b);
+  if (!open.length) return;
+  const eyes = els.get(open[Math.floor(Math.random() * open.length)].id).skin.querySelector('.eyes');
+  if (eyes) anim(eyes, [{ transform: 'scaleY(1)' }, { transform: 'scaleY(.1)' }, { transform: 'scaleY(1)' }], { duration: 170 });
+}, 1700);
+
+function start(data) {
+  if (data && Array.isArray(data.sticks) && data.level && data.stats) {
+    S = data; sel = -1; build();
+    if (S.won) openWin();
+    return;
+  }
+  let saved = {};
+  try { saved = JSON.parse(platform.load(SAVE_KEY) || '{}') || {}; } catch (e) { saved = {}; }
+  const st = saved.stats || {};
+  S = { stats: { interstitial: st.interstitial | 0, rewarded: st.rewarded | 0 }, muted: !!saved.muted };
+  newLevel(Number.isInteger(saved.level) && saved.level > 0 ? saved.level : 1);
+}
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => S);
+if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+})();
+</script>
+</body>
+</html>

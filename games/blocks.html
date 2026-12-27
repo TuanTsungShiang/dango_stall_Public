@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>排糰子</title>
+<meta name="description" content="把糰子排進盒子，讓客人帶回家。糰子攤的方塊小遊戲。">
+<meta name="theme-color" content="#4a5182">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/theme.css?v=d9f48b75">
+<link rel="stylesheet" href="../shared/game.css?v=d9f48b75">
+</head>
+<body>
+<main class="app">
+
+<style>
+.hud{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.sc{margin:0;display:flex;align-items:baseline;gap:6px;font-size:18px;font-weight:400;letter-spacing:.1em}
+.sc b{display:inline-block;font:400 54px/.86 var(--display);letter-spacing:0;font-variant-numeric:tabular-nums}
+.hud-right{display:flex;align-items:center;gap:12px}
+.best{font-size:15px;font-variant-numeric:tabular-nums;opacity:.85}
+.round{width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,244,223,.07);display:grid;place-items:center;cursor:pointer}
+.round svg{width:20px;height:20px}
+.coach{margin:0;min-height:1.5em;font-size:14px;opacity:.82}
+</style>
+<header class="hud">
+  <h1 class="sc"><b id="score">0</b>分</h1>
+  <div class="hud-right">
+    <span class="best" id="best">最高 0</span>
+    <a class="home" href="../" aria-label="回到糰子攤"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10l2-6h12l2 6"/><path d="M4 10a2.7 2.7 0 0 0 5.3 0a2.7 2.7 0 0 0 5.4 0a2.7 2.7 0 0 0 5.3 0"/><path d="M5.5 13v7h13v-7"/></svg></a>
+    <button class="round" id="muteBtn" type="button" aria-label="音效" aria-pressed="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10z"/><path id="muteMark" d="M16.5 9a4 4 0 0 1 0 6"/></svg>
+    </button>
+  </div>
+</header>
+<p class="coach" id="coach" aria-live="polite"></p>
+
+<style>
+.play{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+.boxwrap{position:relative;width:calc(var(--c)*8);height:calc(var(--c)*8)}
+.box{display:grid;grid-template-columns:repeat(8,var(--c));grid-auto-rows:var(--c);width:100%;height:100%;border-radius:calc(var(--c)*.4);background:rgba(52,58,104,.62);outline:3px solid rgba(230,189,134,.8);outline-offset:4px}
+.cell{position:relative}
+.cell::before{content:"";position:absolute;inset:11%;border-radius:50%;background:rgba(255,244,223,.07)}
+.cell.hit::before{inset:3%;background:rgba(255,244,223,.3)}
+.cell .skin{position:absolute;inset:2%}
+.cell.ghost .skin{opacity:.42}
+.fx{position:absolute;inset:0;pointer-events:none}
+.pop{position:absolute;width:var(--c);height:var(--c)}
+.float{position:absolute;white-space:nowrap;font:400 calc(var(--c)*.6)/1 var(--display);color:var(--paper);text-shadow:0 2px 0 rgba(0,0,0,.4);transform:translate(-50%,-50%)}
+.big{position:absolute;left:50%;top:50%;width:calc(var(--c)*2.2);height:calc(var(--c)*2.2);margin:calc(var(--c)*-1.1) 0 0 calc(var(--c)*-1.1);display:grid;place-items:center;border-radius:22%;background:var(--seal);color:#fff6ea;font-size:calc(var(--c)*1.3);line-height:1;opacity:0}
+.tray{position:relative;display:grid;grid-template-columns:repeat(3,1fr);width:calc(var(--c)*8);height:calc(var(--c)*2.9);padding-bottom:calc(var(--c)*.3)}
+.tray::after{content:"";position:absolute;left:2%;right:2%;bottom:0;height:calc(var(--c)*.22);border-radius:99px;background:linear-gradient(var(--bamboo),var(--bamboo-dark));box-shadow:0 5px 0 rgba(0,0,0,.28)}
+.slot{display:grid;place-items:center;padding:0;border:0;background:none;border-radius:14px;touch-action:none;cursor:grab}
+.slot.nofit .piece{opacity:.38}
+.slot.dragging .piece{opacity:.16}
+.piece{display:grid;grid-template-columns:repeat(var(--w),var(--tc));grid-auto-rows:var(--tc);pointer-events:none}
+.drag{position:fixed;left:0;top:0;z-index:15;pointer-events:none;display:grid;grid-template-columns:repeat(var(--w),var(--c));grid-auto-rows:var(--c);will-change:transform;filter:drop-shadow(0 7px 6px rgba(0,0,0,.35))}
+</style>
+<section class="play" id="play">
+  <div class="boxwrap">
+    <div class="box" id="box" role="img" aria-label="8 乘 8 的盒子"></div>
+    <div class="fx" id="fx"></div>
+  </div>
+  <div class="tray" id="tray" aria-label="竹盤上的三塊糰子，用拖的放進盒子"></div>
+</section>
+
+<style>
+.bar{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;padding-top:6px}
+.bar button{position:relative;min-height:52px;padding:6px 2px;border-radius:14px;border:1.5px solid rgba(255,244,223,.16);background:rgba(255,244,223,.07);font-size:14px;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
+.bar button:active{transform:translateY(1px);background:rgba(255,244,223,.15)}
+.bar svg{width:22px;height:22px}
+.pill{position:absolute;top:-8px;right:-3px;padding:3px 7px;border-radius:99px;font-size:11px;line-height:1.1;background:var(--bamboo);color:var(--ink)}
+.foot{margin:0;font-size:11px;opacity:.8;text-align:center}
+</style>
+<nav class="bar" aria-label="操作">
+  <button id="restartBtn" type="button">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg>
+    <span id="restartLabel">重來</span>
+  </button>
+  <button id="swapBtn" type="button">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13l-3-3"/><path d="M20 16H7l3 3"/></svg>
+    換一組
+  </button>
+</nav>
+<p class="foot">最高分和這一盒都會記在這台裝置上</p>
+</main>
+
+<style>
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:20;max-width:520px;margin:0 auto;padding:22px 20px;border-radius:24px 24px 0 0;background:var(--paper);color:var(--ink);box-shadow:0 -14px 44px rgba(0,0,0,.45);transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.9,.3,1);display:flex;flex-direction:column;gap:10px}
+.sheet[hidden]{display:none}
+.sheet.open{transform:none}
+.sheet h2{margin:0;font-size:28px;font-weight:400;line-height:1.2}
+.sheet p{margin:0 0 6px;font-size:15px;opacity:.75;font-variant-numeric:tabular-nums}
+.cta{width:100%;min-height:54px;border:0;border-radius:14px;background:var(--seal);color:#fff6ea;font-size:19px;letter-spacing:.24em;cursor:pointer}
+.alt{position:relative;width:100%;min-height:50px;border-radius:14px;border:2px solid rgba(74,59,71,.3);background:none;color:var(--ink);font-size:16px;cursor:pointer}
+.alt[hidden]{display:none}
+.cta:active,.alt:active{transform:translateY(1px)}
+.sheet button:focus-visible{outline-color:var(--ink)}
+</style>
+<div class="sheet" id="over" role="dialog" aria-labelledby="overTitle" hidden>
+  <h2 id="overTitle">盒子滿了，先蓋起來吧</h2>
+  <p id="overInfo"></p>
+  <button class="alt" id="reviveBtn" type="button">整理一下，接著排</button>
+  <button class="cta" id="againBtn" type="button">再來一盒</button>
+</div>
+
+
+<script src="../shared/dango.js?v=d9f48b75"></script>
+<script src="../shared/platform.js?v=d9f48b75"></script>
+
+<script>
+/* 方塊擺放核心：形狀、規則、出塊。純函式，Node 與瀏覽器共用。 */
+const BCore = (() => {
+  const N = 8, FLAVORS = 8;
+  const DEF = [
+    [4, ['x']],
+    [3, ['xx']], [3, ['x', 'x']],
+    [4, ['xxx']], [4, ['x', 'x', 'x']],
+    [3, ['xxxx']], [3, ['x', 'x', 'x', 'x']],
+    [1.5, ['xxxxx']], [1.5, ['x', 'x', 'x', 'x', 'x']],
+    [7, ['xx', 'xx']],
+    [2, ['xxx', 'xxx', 'xxx']],
+    [1.5, ['xxx', 'xxx']], [1.5, ['xx', 'xx', 'xx']],
+    [2, ['x.', 'xx']], [2, ['.x', 'xx']], [2, ['xx', 'x.']], [2, ['xx', '.x']],
+    [1, ['x.', 'x.', 'xx']], [1, ['.x', '.x', 'xx']], [1, ['xx', 'x.', 'x.']], [1, ['xx', '.x', '.x']],
+    [1, ['x..', 'xxx']], [1, ['..x', 'xxx']], [1, ['xxx', 'x..']], [1, ['xxx', '..x']],
+    [1.5, ['xxx', '.x.']], [1.5, ['.x.', 'xxx']], [1.5, ['x.', 'xx', 'x.']], [1.5, ['.x', 'xx', '.x']],
+    [1, ['.xx', 'xx.']], [1, ['xx.', '.xx']], [1, ['x.', 'xx', '.x']], [1, ['.x', 'xx', 'x.']],
+    [.75, ['x..', 'x..', 'xxx']], [.75, ['..x', '..x', 'xxx']], [.75, ['xxx', 'x..', 'x..']], [.75, ['xxx', '..x', '..x']],
+  ];
+  const SHAPES = DEF.map(([wt, rows]) => {
+    const cells = [];
+    rows.forEach((row, r) => [...row].forEach((ch, c) => { if (ch === 'x') cells.push([r, c]); }));
+    return { wt, w: rows[0].length, h: rows.length, cells };
+  });
+
+  function fits(b, sh, r, c) {
+    if (r < 0 || c < 0 || r + sh.h > N || c + sh.w > N) return false;
+    for (const [dr, dc] of sh.cells) if (b[(r + dr) * N + c + dc]) return false;
+    return true;
+  }
+  function fitsAnywhere(b, sh) {
+    for (let r = 0; r <= N - sh.h; r++) for (let c = 0; c <= N - sh.w; c++) if (fits(b, sh, r, c)) return true;
+    return false;
+  }
+  function place(b, sh, r, c, v) {
+    const out = [];
+    for (const [dr, dc] of sh.cells) { const i = (r + dr) * N + c + dc; b[i] = v; out.push(i); }
+    return out;
+  }
+  function fullLines(b) {
+    const rows = [], cols = [];
+    for (let r = 0; r < N; r++) { let ok = true; for (let c = 0; c < N; c++) if (!b[r * N + c]) { ok = false; break; } if (ok) rows.push(r); }
+    for (let c = 0; c < N; c++) { let ok = true; for (let r = 0; r < N; r++) if (!b[r * N + c]) { ok = false; break; } if (ok) cols.push(c); }
+    return { rows, cols };
+  }
+  function lineCells(lines) {
+    const set = new Set();
+    for (const r of lines.rows) for (let c = 0; c < N; c++) set.add(r * N + c);
+    for (const c of lines.cols) for (let r = 0; r < N; r++) set.add(r * N + c);
+    return [...set];
+  }
+  function clearLines(b, lines) { const cells = lineCells(lines); for (const i of cells) b[i] = 0; return cells; }
+
+  /* 三塊是否能用某個順序全部放進去（先到先放，足以證明存在一種放法） */
+  const PERMS = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+  function allPlaceable(board, picks) {
+    for (const perm of PERMS) {
+      const b = board.slice();
+      let ok = true;
+      for (const k of perm) {
+        const sh = SHAPES[picks[k]];
+        let done = false;
+        for (let r = 0; r <= N - sh.h && !done; r++) for (let c = 0; c <= N - sh.w; c++) {
+          if (fits(b, sh, r, c)) { place(b, sh, r, c, 1); const l = fullLines(b); if (l.rows.length || l.cols.length) clearLines(b, l); done = true; break; }
+        }
+        if (!done) { ok = false; break; }
+      }
+      if (ok) return true;
+    }
+    return false;
+  }
+  function pick(fill, rnd) {
+    let total = 0;
+    const w = SHAPES.map((sh) => {
+      const n = sh.cells.length;
+      const k = sh.wt * (n <= 3 ? 1 + 2 * fill : n >= 5 ? Math.max(.15, 1 - 1.4 * fill) : 1);
+      total += k; return k;
+    });
+    let x = rnd() * total;
+    for (let i = 0; i < w.length; i++) { x -= w[i]; if (x <= 0) return i; }
+    return 0;
+  }
+  /* 出塊：盤面越滿越偏小塊；優先給三塊都放得下的組合，最差也保證至少一塊放得下 */
+  function deal(board, rnd) {
+    let fill = 0; for (let i = 0; i < N * N; i++) if (board[i]) fill++;
+    fill /= N * N;
+    let fallback = null;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const picks = [pick(fill, rnd), pick(fill, rnd), pick(fill, rnd)];
+      if (allPlaceable(board, picks)) return picks.map((s) => ({ s, f: Math.floor(rnd() * FLAVORS) }));
+      if (!fallback && picks.some((s) => fitsAnywhere(board, SHAPES[s]))) fallback = picks;
+    }
+    const picks = fallback || [0, 0, 0];
+    return picks.map((s) => ({ s, f: Math.floor(rnd() * FLAVORS) }));
+  }
+  /* 復活：清掉最滿的兩排和兩列 */
+  function fullest(board) {
+    const rc = [], cc = [];
+    for (let k = 0; k < N; k++) { let a = 0, b = 0; for (let j = 0; j < N; j++) { if (board[k * N + j]) a++; if (board[j * N + k]) b++; } rc.push([a, k]); cc.push([b, k]); }
+    rc.sort((x, y) => y[0] - x[0]); cc.sort((x, y) => y[0] - x[0]);
+    return { rows: [rc[0][1], rc[1][1]], cols: [cc[0][1], cc[1][1]] };
+  }
+  return { N, FLAVORS, SHAPES, fits, fitsAnywhere, place, fullLines, lineCells, clearLines, allPlaceable, deal, fullest };
+})();
+if (typeof module !== 'undefined') module.exports = BCore;
+
+</script>
+<script>
+(() => {
+'use strict';
+const $ = (id) => document.getElementById(id);
+const root = document.documentElement, play = $('play'), box = $('box'), fx = $('fx'), tray = $('tray'), over = $('over');
+const N = BCore.N, SH = BCore.SHAPES, SAVE_KEY = 'dango-blocks-v1';
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fmt = (n) => n.toLocaleString('en-US');
+
+/* ---------- 糰子外觀（和「串糰子」共用同一組口味） ---------- */
+const { FL, SKIN } = Dango;
+
+/* ---------- 狀態 ---------- */
+let S = null;                // 可序列化：board[64]、tray[3]、score、best、streak、placed、revived、over、runs、stats、muted
+let G = { c: 40 }, lock = false, drag = null;
+const cellEls = [], slotEls = [];
+
+function persist() {
+  platform.save(SAVE_KEY, JSON.stringify({ best: S.best, muted: S.muted, stats: S.stats, runs: S.runs,
+    run: { board: S.board, tray: S.tray, score: S.score, streak: S.streak, placed: S.placed, revived: S.revived } }));
+}
+function newRun() {
+  S.board = new Array(N * N).fill(0);
+  S.tray = BCore.deal(S.board, Math.random);
+  S.score = 0; S.streak = 0; S.placed = 0; S.revived = false; S.over = false; S.newBest = false; S.t0 = Date.now();
+  paintAll(); hud(); persist();
+  platform.track('run_start', {});
+  platform.gameplayStart();
+}
+
+/* ---------- 版面與繪製 ---------- */
+function measure() {
+  const W = play.clientWidth, H = play.clientHeight;
+  const c = Math.max(22, Math.min(56, Math.floor(Math.min(W / 8, (H - 14) / 10.95))));
+  G.c = c;
+  root.style.setProperty('--c', c + 'px');
+  root.style.setProperty('--tc', (c * .5).toFixed(1) + 'px');
+}
+function buildDom() {
+  for (let i = 0; i < N * N; i++) {
+    const cell = document.createElement('div'); cell.className = 'cell';
+    const skin = document.createElement('div'); skin.className = 'skin';
+    cell.appendChild(skin); box.appendChild(cell); cellEls.push({ cell, skin });
+  }
+  for (let i = 0; i < 3; i++) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'slot';
+    b.addEventListener('pointerdown', (e) => startDrag(e, i));
+    b.addEventListener('pointermove', (e) => { if (drag && e.pointerId === drag.pid) moveDrag(e); });
+    b.addEventListener('pointerup', (e) => endDrag(e, false));
+    b.addEventListener('pointercancel', (e) => endDrag(e, true));
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+    tray.appendChild(b); slotEls.push(b);
+  }
+}
+function paintCell(i) {
+  const e = cellEls[i], v = S.board[i];
+  e.cell.classList.remove('ghost', 'hit');
+  e.skin.innerHTML = v ? SKIN[v - 1] : '';
+}
+function pieceHTML(p) {
+  const sh = SH[p.s], on = new Set(sh.cells.map(([r, c]) => r * sh.w + c));
+  let h = '';
+  for (let k = 0; k < sh.w * sh.h; k++) h += on.has(k) ? `<div class="skin">${SKIN[p.f]}</div>` : '<i></i>';
+  return h;
+}
+function paintTray() {
+  S.tray.forEach((p, i) => {
+    const b = slotEls[i];
+    if (!p) { b.innerHTML = ''; b.className = 'slot'; b.setAttribute('aria-label', `第 ${i + 1} 格：空的`); b.disabled = true; return; }
+    const sh = SH[p.s], ok = BCore.fitsAnywhere(S.board, sh);
+    b.disabled = false;
+    b.className = 'slot' + (ok ? '' : ' nofit');
+    b.innerHTML = `<div class="piece" style="--w:${sh.w}">${pieceHTML(p)}</div>`;
+    b.setAttribute('aria-label', `第 ${i + 1} 格：${FL[p.f].name}糰子 ${sh.cells.length} 顆` + (ok ? '' : '，現在放不下'));
+  });
+}
+function paintAll() { for (let i = 0; i < N * N; i++) paintCell(i); paintTray(); }
+function hud() {
+  $('score').textContent = fmt(S.score);
+  $('best').textContent = '最高 ' + fmt(S.best);
+    $('muteBtn').setAttribute('aria-pressed', S.muted ? 'false' : 'true');
+  $('muteMark').setAttribute('d', S.muted ? 'M17 10l4 4m0-4l-4 4' : 'M16.5 9a4 4 0 0 1 0 6');
+  const blocked = S.tray.some((p) => p && !BCore.fitsAnywhere(S.board, SH[p.s]));
+  $('coach').textContent = S.placed === 0 && S.runs === 0 ? '把竹盤上的糰子拖進盒子。橫的或直的排滿一排，就會被帶回家。'
+    : blocked && !S.over ? '變淡的那塊現在放不下，先清出空間。' : '';
+}
+
+/* ---------- 音效 ---------- */
+let ac = null;
+function tone(f, dur, type, vol, when) {
+  if (!S || S.muted) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') ac.resume();
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + (when || 0);
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + dur + .03);
+  } catch (e) { /* 沒有聲音也能玩 */ }
+}
+const sfx = {
+  pick() { tone(720, .08, 'triangle', .07); },
+  drop() { tone(300, .11, 'sine', .13); },
+  clear(n) { [587, 740, 880, 1175, 1480].slice(0, n + 2).forEach((f, i) => tone(f, .16, 'triangle', .08, i * .07)); },
+  over() { [392, 330, 262].forEach((f, i) => tone(f, .28, 'triangle', .08, i * .16)); },
+};
+function anim(el, frames, opts) { return reduce || !el.animate ? null : el.animate(frames, opts); }
+
+/* ---------- 拖放 ---------- */
+function startDrag(e, idx) {
+  if (lock || S.over || drag || !S.tray[idx]) return;
+  e.preventDefault();
+  const p = S.tray[idx], sh = SH[p.s], slot = slotEls[idx];
+  try { slot.setPointerCapture(e.pointerId); } catch (err) { /* 舊瀏覽器 */ }
+  const el = document.createElement('div');
+  el.className = 'drag'; el.style.setProperty('--w', sh.w); el.innerHTML = pieceHTML(p);
+  document.body.appendChild(el);
+  slot.classList.add('dragging');
+  drag = { idx, p, sh, el, pid: e.pointerId, row: -99, col: -99, valid: false, marks: [], rect: box.getBoundingClientRect(), touch: e.pointerType !== 'mouse', x: 0, y: 0 };
+  sfx.pick();
+  moveDrag(e);
+}
+function moveDrag(e) {
+  const d = drag, c = G.c, w = d.sh.w * c, h = d.sh.h * c;
+  d.x = e.clientX - w / 2;
+  d.y = e.clientY - (d.touch ? h + c * .9 : h / 2);   // 觸控時整塊浮在手指上方，不被手擋住
+  d.el.style.transform = `translate3d(${d.x.toFixed(1)}px,${d.y.toFixed(1)}px,0)`;
+  const col = Math.round((d.x - d.rect.left) / c), row = Math.round((d.y - d.rect.top) / c);
+  if (row === d.row && col === d.col) return;
+  d.row = row; d.col = col;
+  clearMarks(d);
+  d.valid = BCore.fits(S.board, d.sh, row, col);
+  if (!d.valid) return;
+  const t = S.board.slice();
+  for (const i of BCore.place(t, d.sh, row, col, d.p.f + 1)) { cellEls[i].skin.innerHTML = SKIN[d.p.f]; cellEls[i].cell.classList.add('ghost'); d.marks.push(i); }
+  for (const i of BCore.lineCells(BCore.fullLines(t))) { cellEls[i].cell.classList.add('hit'); if (d.marks.indexOf(i) < 0) d.marks.push(i); }
+}
+function clearMarks(d) { for (const i of d.marks) paintCell(i); d.marks = []; }
+function endDrag(e, cancel) {
+  const d = drag;
+  if (!d || e.pointerId !== d.pid) return;
+  clearMarks(d); drag = null;
+  const slot = slotEls[d.idx];
+  if (d.valid && !cancel) {
+    d.el.remove(); slot.classList.remove('dragging');
+    commit(d.idx, d.row, d.col);
+    return;
+  }
+  const r = slot.getBoundingClientRect(), c = G.c;
+  const tx = r.left + r.width / 2 - d.sh.w * c / 2, ty = r.top + r.height / 2 - d.sh.h * c / 2;
+  const a = anim(d.el, [{ transform: `translate3d(${d.x}px,${d.y}px,0) scale(1)` }, { transform: `translate3d(${tx}px,${ty}px,0) scale(.5)` }], { duration: 170, easing: 'ease-out' });
+  const fin = () => { d.el.remove(); slot.classList.remove('dragging'); };
+  if (a) a.onfinish = fin; else fin();
+}
+
+/* ---------- 效果 ---------- */
+const xy = (i) => ({ x: (i % N) * G.c, y: Math.floor(i / N) * G.c });
+function pops(cells, flavors, from) {
+  if (reduce) return;
+  for (const i of cells) {
+    const p = xy(i), el = document.createElement('div');
+    el.className = 'pop skin'; el.style.left = p.x + 'px'; el.style.top = p.y + 'px';
+    el.innerHTML = SKIN[flavors[i] - 1];
+    fx.appendChild(el);
+    const dist = Math.hypot(p.x - from.x, p.y - from.y) / G.c;
+    const a = el.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(1.28)', opacity: 1, offset: .35 }, { transform: 'scale(0)', opacity: 0 }], { duration: 330, delay: dist * 24, easing: 'ease-in', fill: 'both' });
+    a.onfinish = () => el.remove();
+  }
+}
+function floatText(text, at) {
+  if (reduce) return;
+  const el = document.createElement('div');
+  el.className = 'float'; el.textContent = text;
+  el.style.left = Math.max(G.c, Math.min(G.c * 7, at.x + G.c / 2)) + 'px'; el.style.top = (at.y + G.c / 2) + 'px';
+  fx.appendChild(el);
+  el.animate([{ transform: 'translate(-50%,-50%)', opacity: 1 }, { transform: `translate(-50%,calc(-50% - ${G.c * 1.3}px))`, opacity: 0 }], { duration: 800, easing: 'ease-out', fill: 'both' }).onfinish = () => el.remove();
+}
+function bigStamp(n) {
+  if (reduce) return;
+  const el = document.createElement('div');
+  el.className = 'big'; el.textContent = ['好', '讚', '絕', '神'][Math.min(n, 4) - 1];
+  fx.appendChild(el);
+  el.animate([
+    { transform: 'rotate(-8deg) scale(2.4)', opacity: 0 },
+    { transform: 'rotate(-8deg) scale(1)', opacity: 1, offset: .22 },
+    { transform: 'rotate(-8deg) scale(1)', opacity: 1, offset: .72 },
+    { transform: 'rotate(-8deg) scale(1.06)', opacity: 0 },
+  ], { duration: n > 1 ? 950 : 700, easing: 'cubic-bezier(.2,1.2,.4,1)', fill: 'both' }).onfinish = () => el.remove();
+}
+
+/* ---------- 玩法 ---------- */
+function commit(idx, row, col) {
+  const p = S.tray[idx], sh = SH[p.s];
+  const placed = BCore.place(S.board, sh, row, col, p.f + 1);
+  S.tray[idx] = null; S.placed++;
+  const at = xy(placed[Math.floor(placed.length / 2)]);
+  let gain = placed.length;
+  const lines = BCore.fullLines(S.board), n = lines.rows.length + lines.cols.length;
+  placed.forEach(paintCell);
+  if (n) {
+    const before = S.board.slice();
+    const cleared = BCore.clearLines(S.board, lines);
+    S.streak++;
+    gain += 10 * n * n + 5 * (S.streak - 1);
+    cleared.forEach(paintCell);
+    pops(cleared, before, at); bigStamp(n); sfx.clear(n);
+  } else {
+    S.streak = 0; sfx.drop();
+    placed.forEach((i) => anim(cellEls[i].skin, [{ transform: 'scale(.72)' }, { transform: 'scale(1.1)' }, { transform: 'scale(1)' }], { duration: 180, easing: 'ease-out' }));
+  }
+  S.score += gain;
+  if (S.score > S.best) { S.best = S.score; S.newBest = true; }
+  floatText('+' + gain + (S.streak > 1 ? ' 連' + S.streak : ''), at);
+  anim($('score'), [{ transform: 'scale(1)' }, { transform: 'scale(1.16)' }, { transform: 'scale(1)' }], { duration: 200 });
+  if (S.tray.every((x) => !x)) S.tray = BCore.deal(S.board, Math.random);
+  paintTray(); hud(); persist();
+  checkOver();
+}
+function checkOver() {
+  if (S.over || S.tray.some((p) => p && BCore.fitsAnywhere(S.board, SH[p.s]))) return;
+  S.over = true;
+  platform.gameplayStop();
+  platform.track('run_end', { score: S.score, pieces_placed: S.placed, duration_s: Math.round((Date.now() - (S.t0 || Date.now())) / 1000) });
+  sfx.over(); hud();
+  setTimeout(openOver, reduce ? 0 : 650);
+}
+function openOver() {
+  $('overInfo').textContent = `這一盒 ${fmt(S.score)} 分 · 最高 ${fmt(S.best)} 分` + (S.newBest ? ' · 新紀錄' : '');
+  $('reviveBtn').hidden = !!S.revived;
+  over.hidden = false; void over.offsetWidth; over.classList.add('open');
+  $('againBtn').focus({ preventScroll: true });
+}
+function closeOver() { over.classList.remove('open'); setTimeout(() => { if (!over.classList.contains('open')) over.hidden = true; }, 330); }
+async function revive() {
+  if (lock || !S.over || S.revived) return;
+  if (await platform.showRewarded('revive', '清掉最滿的兩排和兩列，再給你三塊') !== 'completed') return;
+  platform.track('reward_granted', { placement: 'revive' });
+  const before = S.board.slice();
+  const cleared = BCore.clearLines(S.board, BCore.fullest(S.board));
+  S.tray = BCore.deal(S.board, Math.random);
+  S.revived = true; S.over = false; S.streak = 0;
+  closeOver(); paintAll(); hud(); persist();
+  pops(cleared.filter((i) => before[i]), before, { x: G.c * 3.5, y: G.c * 3.5 }); sfx.clear(2);
+  platform.gameplayStart();
+}
+async function again() {
+  if (lock || !S.over || !over.classList.contains('open')) return;
+  closeOver();
+  S.runs++;
+  if (S.runs % 2 === 0) await platform.showInterstitial('run_end');
+  newRun();
+}
+async function swap() {
+  if (lock || S.over || drag) return;
+  if (await platform.showRewarded('swap_tray', '換一組新的三塊') !== 'completed') return;
+  platform.track('reward_granted', { placement: 'swap_tray' });
+  S.tray = BCore.deal(S.board, Math.random);
+  paintTray(); hud(); persist();
+}
+let armed = 0;
+function restart() {
+  if (lock || S.over || drag) return;
+  if (S.placed === 0) return;
+  if (Date.now() - armed > 2400) {
+    armed = Date.now(); $('restartLabel').textContent = '再點一次就重來';
+    setTimeout(() => { if (Date.now() - armed >= 2400) $('restartLabel').textContent = '重來'; }, 2450);
+    return;
+  }
+  armed = 0; $('restartLabel').textContent = '重來';
+  platform.track('run_end', { score: S.score, pieces_placed: S.placed, reason: 'restart' });
+  S.runs++;
+  newRun();
+}
+
+/* ---------- 啟動 ---------- */
+$('restartBtn').addEventListener('click', restart);
+$('swapBtn').addEventListener('click', swap);
+$('reviveBtn').addEventListener('click', revive);
+$('againBtn').addEventListener('click', again);
+$('muteBtn').addEventListener('click', () => { S.muted = !S.muted; persist(); hud(); if (!S.muted) sfx.pick(); });
+if (window.ResizeObserver) new ResizeObserver(measure).observe(play); else window.addEventListener('resize', measure);
+if (!reduce) setInterval(() => {
+  if (!S || document.hidden) return;
+  const all = box.querySelectorAll('.cell:not(.ghost) .eyes');
+  if (!all.length) return;
+  anim(all[Math.floor(Math.random() * all.length)], [{ transform: 'scaleY(1)' }, { transform: 'scaleY(.1)' }, { transform: 'scaleY(1)' }], { duration: 170 });
+}, 1500);
+
+const okTray = (t) => Array.isArray(t) && t.length === 3 && t.every((p) => p === null || (p && SH[p.s] && FL[p.f]));
+const okBoard = (b) => Array.isArray(b) && b.length === N * N && b.every((v) => Number.isInteger(v) && v >= 0 && v <= FL.length);
+function start(data) {
+  if (!cellEls.length) buildDom();
+  measure();
+  if (data && okBoard(data.board) && okTray(data.tray) && data.stats) {
+    S = data; paintAll(); hud();
+    if (S.over) openOver();
+    return;
+  }
+  let saved = {};
+  try { saved = JSON.parse(platform.load(SAVE_KEY) || '{}') || {}; } catch (e) { saved = {}; }
+  const st = saved.stats || {}, run = saved.run;
+  S = { best: saved.best | 0, runs: saved.runs | 0, muted: !!saved.muted, stats: { interstitial: st.interstitial | 0, rewarded: st.rewarded | 0 } };
+  if (run && okBoard(run.board) && okTray(run.tray) && run.tray.some((p) => p)) {
+    Object.assign(S, { board: run.board, tray: run.tray, score: run.score | 0, streak: run.streak | 0, placed: run.placed | 0, revived: !!run.revived, over: false, newBest: false, t0: Date.now() });
+    paintAll(); hud(); platform.gameplayStart();
+    checkOver();
+  } else newRun();
+}
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => S);
+if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+})();
+</script>
+</body>
+</html>
