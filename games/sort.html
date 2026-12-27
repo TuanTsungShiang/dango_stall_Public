@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../shared/theme.css?v=d9f48b75">
-<link rel="stylesheet" href="../shared/game.css?v=d9f48b75">
+<link rel="stylesheet" href="../shared/theme.css?v=81115429">
+<link rel="stylesheet" href="../shared/game.css?v=81115429">
 </head>
 <body>
 <main class="app">
@@ -50,7 +50,6 @@
 .no-t .ball{transition:none}
 .skin{width:100%;height:100%;transform-origin:50% 100%}
 .skin svg{display:block;width:100%;height:100%;overflow:visible}
-.eyes{transform-box:fill-box;transform-origin:center}
 </style>
 <section class="board" id="board" aria-label="竹籤和糰子"></section>
 
@@ -102,8 +101,8 @@
 </div>
 
 
-<script src="../shared/dango.js?v=d9f48b75"></script>
-<script src="../shared/platform.js?v=d9f48b75"></script>
+<script src="../shared/dango.js?v=81115429"></script>
+<script src="../shared/platform.js?v=81115429"></script>
 
 <script>
 /* 共用核心：規則、種子亂數、關卡生成、求解器。純函式，Node 與瀏覽器共用。 */
@@ -514,13 +513,7 @@ $('skipBtn').addEventListener('click', skip);
 $('nextBtn').addEventListener('click', next);
 $('muteBtn').addEventListener('click', () => { S.muted = !S.muted; persist(); hud(); if (!S.muted) sfx.pick(); });
 if (window.ResizeObserver) new ResizeObserver(() => layout(true)).observe(board); else window.addEventListener('resize', () => layout(true));
-if (!reduce) setInterval(() => {
-  if (!S || document.hidden) return;
-  const open = []; for (const s of S.sticks) for (const b of s) if (!b.h) open.push(b);
-  if (!open.length) return;
-  const eyes = els.get(open[Math.floor(Math.random() * open.length)].id).skin.querySelector('.eyes');
-  if (eyes) anim(eyes, [{ transform: 'scaleY(1)' }, { transform: 'scaleY(.1)' }, { transform: 'scaleY(1)' }], { duration: 170 });
-}, 1700);
+Dango.life(board, 8);
 
 function start(data) {
   if (data && Array.isArray(data.sticks) && data.level && data.stats) {

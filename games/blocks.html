@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../shared/theme.css?v=d9f48b75">
-<link rel="stylesheet" href="../shared/game.css?v=d9f48b75">
+<link rel="stylesheet" href="../shared/theme.css?v=81115429">
+<link rel="stylesheet" href="../shared/game.css?v=81115429">
 </head>
 <body>
 <main class="app">
@@ -108,8 +108,8 @@
 </div>
 
 
-<script src="../shared/dango.js?v=d9f48b75"></script>
-<script src="../shared/platform.js?v=d9f48b75"></script>
+<script src="../shared/dango.js?v=81115429"></script>
+<script src="../shared/platform.js?v=81115429"></script>
 
 <script>
 /* 方塊擺放核心：形狀、規則、出塊。純函式，Node 與瀏覽器共用。 */
@@ -500,12 +500,7 @@ $('reviveBtn').addEventListener('click', revive);
 $('againBtn').addEventListener('click', again);
 $('muteBtn').addEventListener('click', () => { S.muted = !S.muted; persist(); hud(); if (!S.muted) sfx.pick(); });
 if (window.ResizeObserver) new ResizeObserver(measure).observe(play); else window.addEventListener('resize', measure);
-if (!reduce) setInterval(() => {
-  if (!S || document.hidden) return;
-  const all = box.querySelectorAll('.cell:not(.ghost) .eyes');
-  if (!all.length) return;
-  anim(all[Math.floor(Math.random() * all.length)], [{ transform: 'scaleY(1)' }, { transform: 'scaleY(.1)' }, { transform: 'scaleY(1)' }], { duration: 170 });
-}, 1500);
+Dango.life(box, 6, '.cell:not(.ghost) .dgi');
 
 const okTray = (t) => Array.isArray(t) && t.length === 3 && t.every((p) => p === null || (p && SH[p.s] && FL[p.f]));
 const okBoard = (b) => Array.isArray(b) && b.length === N * N && b.every((v) => Number.isInteger(v) && v >= 0 && v <= FL.length);

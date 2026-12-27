@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../shared/theme.css?v=d9f48b75">
-<link rel="stylesheet" href="../shared/game.css?v=d9f48b75">
+<link rel="stylesheet" href="../shared/theme.css?v=81115429">
+<link rel="stylesheet" href="../shared/game.css?v=81115429">
 </head>
 <body>
 <main class="app">
@@ -157,8 +157,8 @@ button.tile:active{background:rgba(74,59,71,.12)}
 </div>
 
 
-<script src="../shared/dango.js?v=d9f48b75"></script>
-<script src="../shared/platform.js?v=d9f48b75"></script>
+<script src="../shared/dango.js?v=81115429"></script>
+<script src="../shared/platform.js?v=81115429"></script>
 
 <script>
 /* 揉糰子核心 v2：5×5 盤面、合成、變種、訂單耐心、連續準時、手感、等級、糯米。純函式，時間由外面傳入。
@@ -667,11 +667,7 @@ setInterval(() => {
   if (!lock && !bookOpen && !document.hidden) for (const e of MCore.tick(S, dt, Math.random)) { if (e.type === 'left') onLeft(e); dirty = true; }
   if (dirty) refresh(); else { if (noteUntil && now >= noteUntil) { noteUntil = 0; coach(); } bars(); }
 }, 200);
-if (!reduce) setInterval(() => {
-  if (!S || document.hidden) return;
-  const all = box.querySelectorAll('.eyes');
-  if (all.length) anim(all[Math.floor(Math.random() * all.length)], [{ transform: 'scaleY(1)' }, { transform: 'scaleY(.1)' }, { transform: 'scaleY(1)' }], { duration: 170 });
-}, 1400);
+Dango.life(box, 10);
 
 const okCell = (v) => v === 0 || (Number.isInteger(v) && tierOf(v) >= 1 && tierOf(v) <= MCore.TIERS && varOf(v) >= 0 && varOf(v) <= MCore.VARS);
 const okState = (d) => d && Array.isArray(d.board) && d.board.length === N && d.board.every(okCell)

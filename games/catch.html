@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../shared/theme.css?v=d9f48b75">
-<link rel="stylesheet" href="../shared/game.css?v=d9f48b75">
+<link rel="stylesheet" href="../shared/theme.css?v=81115429">
+<link rel="stylesheet" href="../shared/game.css?v=81115429">
 </head>
 <body>
 <main class="app">
@@ -112,8 +112,8 @@
 </div>
 
 
-<script src="../shared/dango.js?v=d9f48b75"></script>
-<script src="../shared/platform.js?v=d9f48b75"></script>
+<script src="../shared/dango.js?v=81115429"></script>
+<script src="../shared/platform.js?v=81115429"></script>
 
 <script>
 /* 接糰子核心：輸送帶、出手判定、訂單、難度。位置單位是「一顆糰子的直徑」，0 是竹籤正上方。純函式，Node 與瀏覽器共用。 */
@@ -433,11 +433,7 @@ $('reviveBtn').addEventListener('click', revive);
 $('againBtn').addEventListener('click', again);
 $('muteBtn').addEventListener('click', () => { M.muted = !M.muted; persist(); hud(); if (!M.muted) sfx.got(0, false); });
 if (window.ResizeObserver) new ResizeObserver(measure).observe(field); else window.addEventListener('resize', measure);
-if (!reduce) setInterval(() => {
-  if (!S || document.hidden || S.over) return;
-  const all = field.querySelectorAll('.dg .eyes, .sl.solid .eyes');
-  if (all.length) anim(all[Math.floor(Math.random() * all.length)], [{ transform: 'scaleY(1)' }, { transform: 'scaleY(.1)' }, { transform: 'scaleY(1)' }], { duration: 170 });
-}, 1300);
+Dango.life(field, 99);
 
 let booted = false;
 function start(data) {
